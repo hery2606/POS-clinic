@@ -45,10 +45,8 @@ export const QrisDisplay = ({
         ? "https://app.midtrans.com/snap/snap.js"
         : "https://app.sandbox.midtrans.com/snap/snap.js";
 
-      const clientKey = import.meta.env.VITE_MIDTRANS_CLIENT_KEY || "";
-      if (clientKey) {
-        script.setAttribute("data-client-key", clientKey);
-      }
+      const clientKey = import.meta.env.VITE_MIDTRANS_CLIENT_KEY || "SB-Mid-client-dummykey";
+      script.setAttribute("data-client-key", clientKey);
 
       script.onload = () => resolve(true);
       script.onerror = () => resolve(false);

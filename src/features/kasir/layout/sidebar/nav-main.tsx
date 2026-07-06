@@ -38,7 +38,7 @@ export function NavMain({
             <SidebarMenuButton 
               asChild 
               className={cn(
-                "w-full h-16 px-2 py-3 transition-all duration-200 flex items-center gap-4 relative text-[15px]  tracking-wide",
+                "w-full h-16 px-2 py-3 transition-all duration-200 flex items-center gap-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 relative text-[15px] tracking-wide",
                 isActive(item.url) 
                   ? "bg-[#13272F] text-[#29B5A8] font-bold"
                   : "text-slate-400 hover:text-white hover:bg-white/5"
@@ -57,7 +57,7 @@ export function NavMain({
                   {item.icon}
                 </div>
                 
-                <span className="group-data-[collapse=icon]:hidden">{item.title}</span>
+                <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

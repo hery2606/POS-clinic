@@ -53,24 +53,24 @@ export function NavUser({
     <>
       <SidebarMenu>
         <SidebarMenuItem>
-          <div className="flex items-center gap-3 px-3 py-3">
-            <Avatar className="h-10 w-10 rounded-lg">
+          <div className="flex items-center group-data-[collapsible=icon]:justify-center gap-3 px-3 py-3 group-data-[collapsible=icon]:px-0">
+            <Avatar className="h-10 w-10 rounded-lg shrink-0">
               <AvatarImage src={user.avatar} alt={user.name} />
               <AvatarFallback className="rounded-lg bg-[#1B9C90] text-white font-semibold">
                 {user.name.substring(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
-            <div className="grid flex-1 text-left text-sm leading-tight">
+            <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate font-semibold text-sm text-white">{user.name}</span>
               <span className="truncate text-xs text-[#8B96A3]">{user.email}</span>
             </div>
           </div>
           <SidebarMenuButton 
             onClick={handleLogoutClick}
-            className="w-full mt-2 mx-0 h-9 px-3 text-[#FF6B6B] hover:text-white hover:bg-[#FF6B6B]/20 transition-colors duration-200"
+            className="w-full mt-2 mx-0 h-9 px-3 text-[#FF6B6B] hover:text-white hover:bg-[#FF6B6B]/20 transition-colors duration-200 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:justify-center"
           >
-            <LogOutIcon className="h-4 w-4" />
-            <span className="text-sm font-medium">Logout</span>
+            <LogOutIcon className="h-4 w-4 shrink-0" />
+            <span className="text-sm font-medium group-data-[collapsible=icon]:hidden">Logout</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>

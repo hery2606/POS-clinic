@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Fragment } from "react";
+import { useState, Fragment, useMemo, useDeferredValue } from "react";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,8 @@ const dt = (d: number) => { const x = new Date(); x.setDate(x.getDate() - d); re
 
 export function PiutangActionTable({ transactions: txs, reminderStatuses: sts, onSendWa, onUpdatePhone }: { transactions: LocalDaftarTransaksiBelumLunas[]; reminderStatuses: Record<string, "idle" | "sending" | "sent" | "error">; onSendWa: (i: LocalDaftarTransaksiBelumLunas) => void; onUpdatePhone: (id: string, ph: string) => void; }) {
   const [q, setQ] = useState(""), [p, setP] = useState(1), [edit, setEdit] = useState<string | null>(null), [ph, setPh] = useState("");
-  const items = txs.filter(t => t.pasien.toLowerCase().includes(q.toLowerCase()) || t.no_invoice.toLowerCase().includes(q.toLowerCase()));
+  const deferredQ = useDeferredValue(q);
+  const items = useMemo(() => txs.filter(t => (t.pasien || "").toLowerCase().includes(deferredQ.toLowerCase()) || (t.no_invoice || "").toLowerCase().includes(deferredQ.toLowerCase())), [txs, deferredQ]);
   const total = Math.ceil(items.length / 5) || 1, pageTxs = items.slice((p - 1) * 5, p * 5);
   const pages = Array.from({ length: total }, (_, i) => i + 1).filter(i => total <= 5 || i === 1 || i === total || (i >= p - 1 && i <= p + 1) || (p === 1 && i <= 3) || (p === total && i >= total - 2));
 

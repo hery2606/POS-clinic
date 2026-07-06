@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo, useDeferredValue } from 'react';
 import { 
   Search, 
   Phone,
@@ -147,6 +147,15 @@ export const PatientList = () => {
     setFilteredPatients(result)
   }
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearch = useDeferredValue(searchQuery);
+
+  const finalFilteredPatients = useMemo(() => {
+    if (!deferredSearch) return filteredPatients;
+    const lowerQ = deferredSearch.toLowerCase();
+    return filteredPatients.filter(p => p.name.toLowerCase().includes(lowerQ) || p.id.toLowerCase().includes(lowerQ));
+  }, [filteredPatients, deferredSearch]);
+
   return (
     <div className="bg-white rounded-lg border shadow-sm overflow-hidden w-full">
       {/* HEADER: SEARCH & ACTIONS */}
@@ -154,6 +163,8 @@ export const PatientList = () => {
         <div className="relative w-full md:max-w-md group">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-green-600 transition-colors" />
           <Input 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari Nama / No. Rekam Medis..." 
             className="pl-12 h-11 rounded-md bg-gray-50 border-gray-200 focus-visible:ring-green-600"
           />
@@ -178,7 +189,7 @@ export const PatientList = () => {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredPatients.map((patient) => {
+            {finalFilteredPatients.map((patient) => {
               const isActive = activePatientId === patient.id
               return (
                 <TableRow 

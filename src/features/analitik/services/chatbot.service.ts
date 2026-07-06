@@ -1,4 +1,4 @@
-import { chatbotClient, askChatbot } from "@/api/chatbotCient";
+import { chatbotClient, askChatbot } from "@/api/chatbotClient";
 import type {
   PaymentMethodsAnalyticsResponse,
   RevenueAnalyticsResponse,

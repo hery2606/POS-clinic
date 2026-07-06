@@ -1,30 +1,33 @@
 'use client';
 
-import { useState } from 'react';
-import { Search, Plus, Trash2, Shield, UserPlus, Power, ChevronDown, AlertCircle } from 'lucide-react';
+import { useState, useEffect, useMemo, useDeferredValue } from 'react';
+import { Search, Plus, Trash2, Shield, UserPlus, Power, ChevronDown, AlertCircle, Edit3 } from 'lucide-react';
 import { logActivity } from '@/features/analitik/utils/activityLogger';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { AddUserModal } from './modals/AddUserModal';
 import { DeleteUserModal } from './modals/DeleteUserModal';
-
-type UserItem = { id: string; name: string; email: string; role: string; status: string; createdAt: string };
-
-const INITIAL_USERS: UserItem[] = [
-  { id: 'USR-001', name: 'Hery POS', email: 'hery@klinik.com', role: 'SUPER_ADMIN', status: 'AKTIF', createdAt: '2026-06-25' },
-  { id: 'USR-002', name: 'Siti Rahma', email: 'siti@klinik.com', role: 'KASIR', status: 'AKTIF', createdAt: '2026-06-26' },
-  { id: 'USR-003', name: 'Dr. Budi Utomo', email: 'budi.utomo@klinik.com', role: 'SUPER_ADMIN', status: 'AKTIF', createdAt: '2026-06-27' },
-  { id: 'USR-004', name: 'Andi Wijaya', email: 'andi@klinik.com', role: 'KASIR', status: 'NONAKTIF', createdAt: '2026-06-27' },
-];
+import { EditUserModal } from './modals/EditUserModal';
+import { settingService } from '@/features/analitik/services/setting.service';
+import { useUserStore, type UserItem } from '@/features/analitik/store/userStore';
 
 export const UserManagementSection = () => {
   const { user: currentUser } = useAuth();
-  const [users, setUsers] = useState<UserItem[]>(INITIAL_USERS);
+  
+  const { users, fetchUsers, addUser, updateUser, deleteUser, isLoading } = useUserStore();
+
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('ALL');
   const [status, setStatus] = useState('ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [editUser, setEditUser] = useState<UserItem | null>(null);
+
+  useEffect(() => {
+    if (currentUser?.role?.toUpperCase() === 'SUPER_ADMIN') {
+      fetchUsers();
+    }
+  }, [currentUser, fetchUsers]);
 
   if (currentUser?.role?.toUpperCase() !== 'SUPER_ADMIN') {
     return (
@@ -36,24 +39,43 @@ export const UserManagementSection = () => {
     );
   }
 
-  const filtered = users.filter(u => 
-    (role === 'ALL' || u.role === role) && (status === 'ALL' || u.status === status) &&
-    (!search || [u.name, u.email, u.id].some(s => s.toLowerCase().includes(search.toLowerCase())))
-  );
+  const deferredSearch = useDeferredValue(search);
+  
+  const filtered = useMemo(() => {
+    return users.filter(u => 
+      (role === 'ALL' || u.role === role) && (status === 'ALL' || u.status === status) &&
+      (!deferredSearch || [u.name, u.email, u.id].some(s => s.toLowerCase().includes(deferredSearch.toLowerCase())))
+    );
+  }, [users, role, status, deferredSearch]);
 
-  const toggleStatus = (id: string) => {
+  const toggleStatus = async (id: string) => {
     const user = users.find(u => u.id === id);
     if (!user) return;
     const s = user.status === 'AKTIF' ? 'NONAKTIF' : 'AKTIF';
-    setUsers(p => p.map(u => u.id === id ? { ...u, status: s } : u));
+    
+    updateUser(id, { status: s });
     logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', detail: `Ubah status ${user.name} ke ${s}`, target_name: 'User' });
+    
+    try {
+      // Sesuaikan dengan skema database yang menggunakan boolean "isActive"
+      await settingService.updateUser(id, { isActive: s === 'AKTIF' });
+    } catch (error) {
+      console.error("Gagal update status user:", error);
+      // Revert status on fail
+      updateUser(id, { status: user.status });
+    }
   };
 
-  const deleteUser = () => {
+  const handleDeleteUser = async () => {
     const user = users.find(u => u.id === deleteId);
     if (user) {
-      setUsers(p => p.filter(u => u.id !== deleteId));
-      logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', detail: `Hapus pengguna ${user.name}`, target_name: 'User' });
+      try {
+        await settingService.deleteUser(user.id);
+        deleteUser(user.id);
+        logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', detail: `Hapus pengguna ${user.name}`, target_name: 'User' });
+      } catch (error) {
+        console.error("Gagal menghapus user:", error);
+      }
     }
     setDeleteId(null);
   };
@@ -82,7 +104,10 @@ export const UserManagementSection = () => {
                 <td className="p-4">{u.role === 'SUPER_ADMIN' ? <span className="px-2.5 py-1 text-[10px] font-extrabold bg-blue-50 text-blue-600 rounded-full border border-blue-200">Super Admin</span> : <span className="px-2.5 py-1 text-[10px] font-extrabold bg-teal-50 text-teal-600 rounded-full border border-teal-200">Kasir</span>}</td>
                 <td className="p-4 text-xs font-semibold text-[#67737C]">{new Date(u.createdAt).toLocaleDateString('id-ID')}</td>
                 <td className="p-4"><button onClick={() => toggleStatus(u.id)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${u.status === 'AKTIF' ? 'bg-green-50 text-green-600 border-green-200' : 'bg-red-50 text-red-600 border-red-200'}`}><Power className="w-3 h-3" />{u.status}</button></td>
-                <td className="p-4 text-right"><button onClick={() => setDeleteId(u.id)} className="p-1.5 text-[#67737C] hover:text-red-600 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4" /></button></td>
+                <td className="p-4 text-right flex items-center justify-end gap-1">
+                  <button onClick={() => setEditUser(u)} className="p-1.5 text-[#67737C] hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Edit User"><Edit3 className="w-4 h-4" /></button>
+                  <button onClick={() => setDeleteId(u.id)} className="p-1.5 text-[#67737C] hover:text-red-600 hover:bg-red-50 rounded-lg" title="Hapus User"><Trash2 className="w-4 h-4" /></button>
+                </td>
               </tr>
             )) : <tr><td colSpan={6} className="text-center py-12 text-sm text-[#67737C]">Tidak ditemukan pengguna.</td></tr>}
           </tbody>
@@ -96,8 +121,9 @@ export const UserManagementSection = () => {
         </div>
       </div>
 
-      <AddUserModal isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} onUserAdded={u => setUsers([u, ...users])} existingUsersCount={users.length} />
-      <DeleteUserModal isOpen={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={deleteUser} userName={users.find(u => u.id === deleteId)?.name || ''} />
+      <AddUserModal isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} onUserAdded={addUser} existingUsersCount={users.length} />
+      <DeleteUserModal isOpen={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={handleDeleteUser} userName={users.find(u => u.id === deleteId)?.name || ''} />
+      <EditUserModal isOpen={!!editUser} onClose={() => setEditUser(null)} onUserUpdated={(u) => updateUser(u.id, u)} user={editUser} />
     </div>
   );
 };

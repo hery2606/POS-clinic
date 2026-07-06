@@ -6,8 +6,12 @@ import { logActivity } from '@/features/analitik/utils/activityLogger';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { settingService } from '@/features/analitik/services/setting.service';
+// ponytail: reverted client bcrypt; backend now handles it natively.
 
 export const ChangePasswordSection = () => {
+  const { user: currentUser } = useAuth();
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [showPwd, setShowPwd] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<string[]>([]);
@@ -32,16 +36,18 @@ export const ChangePasswordSection = () => {
     errs.push(...valErrs);
 
     if (errs.length) return setErrors(errs);
+    if (!currentUser?.id) return setErrors(['Sesi tidak valid, harap login ulang']);
+    
     setErrors([]); setStatus('loading');
     
     try {
-      await new Promise(r => setTimeout(r, 1000));
+      await settingService.updateUser(currentUser.id, { password: form.newPassword });
       setStatus('success');
       setForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setTimeout(() => setStatus('idle'), 3000);
       logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', detail: 'Berhasil mengubah password', target_name: 'Account' });
-    } catch (e) {
-      setErrors(['Gagal mengubah password']);
+    } catch (e: any) {
+      setErrors([e.response?.data?.message || e.message || 'Gagal mengubah password']);
       logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', status: 'FAILED', error_message: 'Gagal mengubah password', detail: 'Gagal mengubah password', target_name: 'Account' });
       setStatus('idle');
     }

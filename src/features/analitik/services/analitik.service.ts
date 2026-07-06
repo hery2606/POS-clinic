@@ -150,14 +150,13 @@ export const analitikService = {
           hasBpjs: params?.hasBpjs,
         }
       });
-      console.log("✅ Pasien berhasil diambil dari RME dengan params:");
       return response.data;
     } catch (error: any) {
-      console.error("❌ Gagal mengambil data pasien dari RME");
+      console.error("Gagal mengambil data pasien dari RME");
       if (error.response?.status === 401) {
-        console.error("🔐 Kesalahan Autentikasi: Token tidak valid atau expired");
+        console.error("Kesalahan Autentikasi: Token tidak valid atau expired");
       } else if (error.response?.data) {
-        console.error("📋 Detail error:", error.response.data);
+        console.error("Detail error:", error.response.data);
       } else if (error.message) {
         console.error("⚠️ Error:", error.message);
       }
@@ -178,7 +177,6 @@ export const analitikService = {
       const pasienAktif = arrayPasien.filter(p => p.isActive === true).length;
       const pasienTidakAktif = arrayPasien.filter(p => p.isActive === false).length;
 
-      console.log(`✅ Statistik pasien berhasil diambil: Total=${totalPasien}, Aktif=${pasienAktif}, Tidak Aktif=${pasienTidakAktif}`);
 
       return {
         total_pasien_rme: totalPasien,
@@ -186,9 +184,7 @@ export const analitikService = {
         pasien_tidak_aktif: pasienTidakAktif
       };
     } catch (error: any) {
-      console.error("❌ Gagal memuat statistik pasien dari RME");
       if (error.response?.status === 401) {
-        console.error("🔐 Kesalahan Autentikasi: Token tidak valid atau expired");
       } else if (error.message) {
         console.error("⚠️ Error:", error.message);
       }

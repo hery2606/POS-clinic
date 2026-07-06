@@ -92,8 +92,8 @@ export function PatientQueue({
         </Button>
       </div>
 
-      <ScrollArea className="w-full max-h-[280px] bg-transparent">
-        <div className="space-y-2 pr-1 py-1">
+      <ScrollArea className="w-full h-full bg-transparent">
+        <div className="space-y-2 pr-3 py-1">
           {patients.map((item, index) => {
             const isActive = selectedPatientId === item.id;
             const patientName = item.patient?.name || "Pasien Tanpa Nama";
