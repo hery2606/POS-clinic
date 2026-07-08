@@ -1,4 +1,4 @@
-import { aiClient, posClient } from "@/api";
+import { aiClient, posClient, chatbotClient } from "@/api";
 import { logActivity } from "@/features/analitik/utils/activityLogger";
 import { 
   type ActivityLogResponse, 
@@ -33,7 +33,7 @@ export const settingService = {
   revokeSession: async (idSesi: string): Promise<RevokeSessionResponse> => {
     const response = await aiClient.post<RevokeSessionResponse>(`/api/v1/settings/sessions/${idSesi}/revoke`);
     logActivity({
-      action: 'REVOKE_SESSION',
+      action: 'CHANGE_SETTINGS',
       module: 'AUTH',
       target_name: 'Session',
       target_id: idSesi,
@@ -42,18 +42,30 @@ export const settingService = {
     return response.data;
   },
 
+  // ==========================================
+  // MANAJEMEN USER (CRUD)
+  // ==========================================
+
+  getUsers: async () => {
+    const response = await chatbotClient.get("/api/v1/users/");
+    return response.data;
+  },
+
   /**
    * Menambahkan user baru dengan role tertentu
    */
   createUser: async (payload: CreateUserRequest): Promise<CreateUserResponse> => {
-    const response = await posClient.post<CreateUserResponse>("/api/auth/create-user", payload);
-    logActivity({
-      action: 'CREATE_USER',
-      module: 'AUTH',
-      target_name: 'User',
-      target_id: response.data.user?.id || 'New',
-      detail: `Membuat user baru: ${payload.email}`
-    });
+    const response = await chatbotClient.post<CreateUserResponse>("/api/v1/users/", payload);
+    return response.data;
+  },
+
+  updateUser: async (userId: string, payload: any) => {
+    const response = await chatbotClient.put(`/api/v1/users/${userId}`, payload);
+    return response.data;
+  },
+
+  deleteUser: async (userId: string) => {
+    const response = await chatbotClient.delete(`/api/v1/users/${userId}`);
     return response.data;
   },
 

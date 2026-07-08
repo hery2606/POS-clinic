@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { settingService } from '@/features/analitik/services/setting.service';
 import { logActivity } from '@/features/analitik/utils/activityLogger';
+// ponytail: reverted client bcrypt; backend now handles it natively.
 
 type AddUserModalProps = { isOpen: boolean; onClose: () => void; onUserAdded: (u: any) => void; existingUsersCount: number };
 

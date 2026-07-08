@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TrendingUp, TrendingDown, Coins, Calendar, Receipt } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,31 +16,35 @@ export function FinancialSummaryCards({ period }: { period?: string }) {
 
   const fmt = (a: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(a || 0);
 
+  const compData = useMemo(() => {
+    const days = (data.tabel_rincian_harian || []).filter((i: any) => i.tanggal?.startsWith(ap));
+    const sumMonth = days.reduce((s: number, d: any) => s + (d.total_pendapatan || 0), 0);
+    
+    let tMonth = 0, tWeek = 0, dAvg = 0, comp = { bln_ini: 0, bln_lalu: 0, pct: 0, st: "Turun" };
+
+    if (days.length > 0 && sumMonth > 0) {
+      tMonth = sumMonth; dAvg = tMonth / days.length;
+      tWeek = [...days].sort((a, b) => a.tanggal.localeCompare(b.tanggal)).slice(-7).reduce((s, d) => s + (d.total_pendapatan || 0), 0);
+      const pStr = (() => { const p = ap.split("-"); return `${p[0]}-${String(Number(p[1]) - 1).padStart(2, "0")}`; })();
+      const pRev = (data.tabel_rincian_harian || []).filter((i: any) => i.tanggal?.startsWith(pStr)).reduce((s: number, d: any) => s + (d.total_pendapatan || 0), 0);
+      const fPrev = pRev > 0 ? pRev : (data.perbandingan_bulan_ini_vs_lalu?.bulan_lalu || data.target_bulan_lalu || data.targetBulanLalu || 500000);
+      const pct = fPrev > 0 ? ((tMonth - fPrev) / fPrev) * 100 : 0;
+      comp = { bln_ini: tMonth, bln_lalu: fPrev, pct, st: pct >= 0 ? "Naik" : "Turun" };
+    } else if (ap === todayStr) {
+      tMonth = data.total_pendapatan_bulan_ini ?? data.totalPendapatanBulanIni ?? 0;
+      tWeek = data.total_pendapatan_minggu_ini ?? data.totalPendapatanMingguIni ?? 0;
+      dAvg = tMonth / 30;
+      const fbComp = data.perbandingan_bulan_ini_vs_lalu || data.perbandinganBulanIniVsLalu || {};
+      comp = { bln_ini: tMonth, bln_lalu: fbComp.bulan_lalu ?? data.target_bulan_lalu ?? 0, pct: fbComp.persentase_kenaikan ?? data.persentase_kenaikan_bulanan ?? 0, st: (fbComp.persentase_kenaikan ?? data.persentase_kenaikan_bulanan ?? 0) >= 0 ? "Naik" : "Turun" };
+    }
+    
+    return { tMonth, tWeek, dAvg, comp, isPos: comp.pct >= 0 };
+  }, [data, ap, todayStr]);
+
+  const { tMonth, tWeek, dAvg, comp, isPos } = compData;
+
   if (error) return <div className="w-full space-y-6"><div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-xs font-bold shadow-xs">⚠️ Gagal Memuat Finansial: {error instanceof Error ? error.message : "Error"}</div></div>;
   if (isLoading || !raw) return <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">{[1,2,3].map(i => <Card key={i} className="bg-white rounded-[24px] border border-[#DFE6EB] p-4 sm:p-6 shadow-sm"><CardContent className="p-0 space-y-3"><div className="h-4 bg-slate-100 rounded-md animate-pulse w-32" /><div className="h-8 bg-slate-100 rounded-xl animate-pulse w-48" /><div className="h-4 bg-slate-100 rounded-md animate-pulse w-40" /></CardContent></Card>)}</div>;
-
-  const days = (data.tabel_rincian_harian || []).filter((i: any) => i.tanggal?.startsWith(ap));
-  const sumMonth = days.reduce((s: number, d: any) => s + (d.total_pendapatan || 0), 0);
-  
-  let tMonth = 0, tWeek = 0, dAvg = 0, comp = { bln_ini: 0, bln_lalu: 0, pct: 0, st: "Turun" };
-
-  if (days.length > 0 && sumMonth > 0) {
-    tMonth = sumMonth; dAvg = tMonth / days.length;
-    tWeek = [...days].sort((a, b) => a.tanggal.localeCompare(b.tanggal)).slice(-7).reduce((s, d) => s + (d.total_pendapatan || 0), 0);
-    const pStr = (() => { const p = ap.split("-"); return `${p[0]}-${String(Number(p[1]) - 1).padStart(2, "0")}`; })();
-    const pRev = (data.tabel_rincian_harian || []).filter((i: any) => i.tanggal?.startsWith(pStr)).reduce((s: number, d: any) => s + (d.total_pendapatan || 0), 0);
-    const fPrev = pRev > 0 ? pRev : (data.perbandingan_bulan_ini_vs_lalu?.bulan_lalu || data.target_bulan_lalu || data.targetBulanLalu || 500000);
-    const pct = fPrev > 0 ? ((tMonth - fPrev) / fPrev) * 100 : 0;
-    comp = { bln_ini: tMonth, bln_lalu: fPrev, pct, st: pct >= 0 ? "Naik" : "Turun" };
-  } else if (ap === todayStr) {
-    tMonth = data.total_pendapatan_bulan_ini ?? data.totalPendapatanBulanIni ?? 0;
-    tWeek = data.total_pendapatan_minggu_ini ?? data.totalPendapatanMingguIni ?? 0;
-    dAvg = tMonth / 30;
-    const fbComp = data.perbandingan_bulan_ini_vs_lalu || data.perbandinganBulanIniVsLalu || {};
-    comp = { bln_ini: tMonth, bln_lalu: fbComp.bulan_lalu ?? data.target_bulan_lalu ?? 0, pct: fbComp.persentase_kenaikan ?? data.persentase_kenaikan_bulanan ?? 0, st: (fbComp.persentase_kenaikan ?? data.persentase_kenaikan_bulanan ?? 0) >= 0 ? "Naik" : "Turun" };
-  }
-
-  const isPos = comp.pct >= 0;
 
   return (
     <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

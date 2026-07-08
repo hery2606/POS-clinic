@@ -37,10 +37,8 @@ export const QrisPaymentModal = ({
     const script = document.createElement("script");
     script.src = "https://app.sandbox.midtrans.com/snap/snap.js";
     
-    const clientKey = import.meta.env.VITE_MIDTRANS_CLIENT_KEY || "";
-    if (clientKey) {
-      script.setAttribute("data-client-key", clientKey);
-    }
+    const clientKey = import.meta.env.VITE_MIDTRANS_CLIENT_KEY || "SB-Mid-client-dummykey";
+    script.setAttribute("data-client-key", clientKey);
 
     script.onload = () => setScriptLoaded(true);
     script.onerror = () => console.error("Gagal memuat SDK Midtrans Snap UI");

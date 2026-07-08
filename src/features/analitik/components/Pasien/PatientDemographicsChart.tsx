@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from 'react';
-import { ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { PieChart, Pie, Cell } from 'recharts';
 import { Users } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { analitikService } from '../../services/analitik.service';
@@ -54,7 +54,7 @@ export const PatientDemographicsChart = () => {
         <div className="hidden md:block w-px h-40 bg-[#DFE6EB] self-center mx-2" />
         <div className="flex flex-col items-center justify-center shrink-0 min-w-50 w-full md:w-auto">
           <div className="relative w-28 h-28 shrink-0 mb-4">
-            <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={gD} cx="50%" cy="50%" innerRadius={36} outerRadius={46} paddingAngle={2} dataKey="v">{gD.map((e, i) => <Cell key={i} fill={e.c} />)}</Pie></PieChart></ResponsiveContainer>
+            <PieChart width={112} height={112}><Pie data={gD} cx="50%" cy="50%" innerRadius={36} outerRadius={46} paddingAngle={2} dataKey="v">{gD.map((e, i) => <Cell key={i} fill={e.c} />)}</Pie></PieChart>
             <div className="absolute inset-0 flex items-center justify-center"><Users className="w-5 h-5 text-[#67737C]" /></div>
           </div>
           <div className="flex items-center justify-center gap-6 w-full text-left">

@@ -8,7 +8,10 @@ export default async function handler(req, res) {
   try {
     const response = await fetch(target, {
       method: req.method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(req.headers.authorization && { 'Authorization': req.headers.authorization })
+      },
       body: req.method !== 'GET' ? JSON.stringify(req.body) : undefined
     });
     res.status(response.status).send(await response.text());

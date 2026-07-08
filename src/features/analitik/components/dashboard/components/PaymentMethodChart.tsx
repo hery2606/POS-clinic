@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { 
-  ResponsiveContainer, 
   PieChart, 
   Pie, 
   Cell 
@@ -166,8 +165,7 @@ export const PaymentMethodChart = ({ className, filters }: PaymentMethodChartPro
         <div className="flex flex-col sm:flex-row items-center justify-between gap-6 mb-4">
           {/* Donut Chart */}
           <div className="relative w-36 h-36 flex-shrink-0 mx-auto sm:mx-0">
-            <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-              <PieChart>
+            <PieChart width={144} height={144}>
                 <Pie
                   data={paymentData.length > 0 ? paymentData : [{ value: 1, color: '#F4F7F9' }]}
                   cx="50%"
@@ -183,7 +181,6 @@ export const PaymentMethodChart = ({ className, filters }: PaymentMethodChartPro
                   ))}
                 </Pie>
               </PieChart>
-            </ResponsiveContainer>
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="text-center">
                 {topMethod ? (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo, useDeferredValue } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Filter, Download, Clock, User, Shield, Database } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,12 +23,22 @@ const getStyle = (action: string) => {
 const mapLog = (item: any, i: number) => {
   const mod = (item.module || '').toLowerCase();
   const act = (item.action || '').toLowerCase();
+  const detail = (item.detail || '').toUpperCase();
   
   let type = 'system';
-  if ((mod === 'auth' && item.status?.toLowerCase() === 'failed') || act.includes('password') || act.includes('security') || (item.detail || '').includes('[SECURITY ALERT]')) type = 'security';
-  else if (mod === 'login' || mod === 'auth') type = act.includes('logout') ? 'logout' : 'login';
-  else if (act.includes('edit') || act.includes('update')) type = 'edit';
-  else if (act.includes('hapus') || act.includes('delete')) type = 'delete';
+  if (detail.includes('[SECURITY ALERT]') || detail.includes('INJECTION') || detail.includes('MALICIOUS')) {
+    type = 'security';
+  } else if (act.includes('login')) {
+    type = 'login';
+  } else if (act.includes('logout')) {
+    type = 'logout';
+  } else if (act.includes('password')) {
+    type = 'security';
+  } else if (act.includes('edit') || act.includes('update') || act.includes('change_settings') || act.includes('settings')) {
+    type = 'edit';
+  } else if (act.includes('hapus') || act.includes('delete')) {
+    type = 'delete';
+  }
 
   return {
     id: item.id || String(i), timestamp: item.created_at, user: item.admin_name, action: item.action, type,
@@ -47,12 +57,19 @@ export const ActivityLogSection = () => {
     queryKey: ['activityLogs'], queryFn: () => settingService.getActivityLogs(), refetchInterval: 5000, staleTime: 5000,
   });
 
-  const logs = (apiData as any)?.status === 'success' ? ((apiData as any).data?.data || []).map(mapLog) : [];
-  const filtered = logs.filter((a: any) => 
-    (filterType === 'all' || a.type === filterType) && 
-    (filterStatus === 'all' || a.status === filterStatus) &&
-    (!search || [a.user, a.desc, a.action, a.ip, a.module].some(s => s.toLowerCase().includes(search.toLowerCase())))
-  );
+  const logs = useMemo(() => {
+    return (apiData as any)?.status === 'success' ? ((apiData as any).data?.data || []).map(mapLog) : [];
+  }, [apiData]);
+
+  const deferredSearch = useDeferredValue(search);
+
+  const filtered = useMemo(() => {
+    return logs.filter((a: any) => 
+      (filterType === 'all' || a.type === filterType) && 
+      (filterStatus === 'all' || a.status === filterStatus) &&
+      (!deferredSearch || [a.user, a.desc, a.action, a.ip, a.module].some(s => (s || '').toLowerCase().includes(deferredSearch.toLowerCase())))
+    );
+  }, [logs, filterType, filterStatus, deferredSearch]);
 
   const handleExport = () => {
     const csv = [['Waktu', 'User', 'Aksi', 'Deskripsi', 'IP Address', 'Status'], ...filtered.map((a: any) => [a.timestamp, a.user, a.action, a.desc, a.ip, a.status])]

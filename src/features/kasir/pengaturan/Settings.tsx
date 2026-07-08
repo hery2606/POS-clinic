@@ -48,12 +48,13 @@ export function Settings({ activeTab }: SettingsProps) {
     status: "connected",
   });
 
-  const [notificationSettings, setNotificationSettings] = useState<NotificationSettingsData>({
-    emailNotifications: true,
-    smsNotifications: false,
-    lowStockAlert: true,
-    paymentConfirmation: true,
-  });
+  const [notificationSettings, setNotificationSettings] =
+    useState<NotificationSettingsData>({
+      emailNotifications: true,
+      smsNotifications: false,
+      lowStockAlert: true,
+      paymentConfirmation: true,
+    });
 
   const [billingSettings, setBillingSettings] = useState<BillingSettingsData>({
     companyName: "Klinik Mitra Sehat",
@@ -64,7 +65,9 @@ export function Settings({ activeTab }: SettingsProps) {
     receiptFormat: "thermal",
   });
 
-  const currentTabInfo = settingsTabs.find((t: { id: string; }) => t.id === activeTab);
+  const currentTabInfo = settingsTabs.find(
+    (t: { id: string }) => t.id === activeTab,
+  );
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -79,7 +82,6 @@ export function Settings({ activeTab }: SettingsProps) {
       {/* DETAILED CONTENT WORKSPACE */}
       <div className="flex-1 overflow-y-auto overflow-x-hidden">
         <div className="max-w-5xl mx-auto p-6 sm:p-8 lg:p-10">
-          
           {/* CONTENT PANEL HEADER */}
           <div className="mb-8 border-b border-[#DFE6EB] pb-5">
             <h1 className="text-lg font-bold text-[#13222D]">
@@ -94,13 +96,22 @@ export function Settings({ activeTab }: SettingsProps) {
           <div className="w-full">
             {activeTab === "umum" && <GeneralSettings />}
             {activeTab === "printer" && (
-              <PrinterSettings settings={printerSettings} onUpdate={setPrinterSettings} />
+              <PrinterSettings
+                settings={printerSettings}
+                onUpdate={setPrinterSettings}
+              />
             )}
             {activeTab === "notifikasi" && (
-              <NotificationSettings settings={notificationSettings} onUpdate={setNotificationSettings} />
+              <NotificationSettings
+                settings={notificationSettings}
+                onUpdate={setNotificationSettings}
+              />
             )}
             {activeTab === "billing" && (
-              <BillingSettings settings={billingSettings} onUpdate={setBillingSettings} />
+              <BillingSettings
+                settings={billingSettings}
+                onUpdate={setBillingSettings}
+              />
             )}
             {activeTab === "keamanan" && <SecuritySettings />}
             {activeTab === "pengguna" && <UserManagement />}
@@ -132,7 +143,6 @@ export function Settings({ activeTab }: SettingsProps) {
               Batal
             </Button>
           </div>
-
         </div>
       </div>
 

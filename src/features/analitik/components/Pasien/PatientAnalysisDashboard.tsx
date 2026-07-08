@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { PieChart, Pie, Cell } from "recharts";
 import { Users, Info, TrendingUp, Award, ActivitySquare, AlertCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,7 +65,7 @@ export function PatientAnalysisDashboard() {
         <Card className="lg:col-span-5 bg-white rounded-[24px] border border-[#DFE6EB] shadow-xs flex flex-col justify-between">
           <CardContent className="p-6 flex flex-col justify-between h-full">
             <div><h3 className="text-xs font-black text-[#13222D] uppercase tracking-wider mb-2">📊 Rasio Keaktifan Pasien</h3><div className="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-100 rounded-xl text-[11px] font-medium text-[#67737C] leading-relaxed"><Info className="w-4 h-4 text-[#1B9C90] shrink-0 mt-0.5" /><p>Status interaksi terhitung dari total akumulasi <span className="text-[#13222D] font-bold">{tSeg.toLocaleString()}</span> rekam pasien medis terdaftar.</p></div></div>
-            <div className="flex flex-col items-center justify-center flex-1 py-4 relative"><div className="relative w-40 h-40"><ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}><PieChart><Pie data={rData} cx="50%" cy="50%" innerRadius={55} outerRadius={75} paddingAngle={4} dataKey="value" startAngle={90} endAngle={-270}>{rData.map((e, i) => <Cell key={i} fill={e.color} stroke="none" />)}</Pie></PieChart></ResponsiveContainer><div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-3xl font-black text-[#13222D]">{pAktif}%</span><span className="text-[9px] font-black text-[#67737C] uppercase tracking-widest mt-0.5">Aktif</span></div></div></div>
+            <div className="flex flex-col items-center justify-center flex-1 py-4 relative"><div className="relative w-40 h-40"><PieChart width={160} height={160}><Pie data={rData} cx="50%" cy="50%" innerRadius={55} outerRadius={75} paddingAngle={4} dataKey="value" startAngle={90} endAngle={-270}>{rData.map((e, i) => <Cell key={i} fill={e.color} stroke="none" />)}</Pie></PieChart><div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-3xl font-black text-[#13222D]">{pAktif}%</span><span className="text-[9px] font-black text-[#67737C] uppercase tracking-widest mt-0.5">Aktif</span></div></div></div>
             <div className="grid grid-cols-2 gap-4 border-t border-slate-50 pt-4 w-full"><div className="text-center space-y-0.5 border-r border-slate-100"><span className="text-[10px] font-bold text-slate-400 uppercase block">Pasien Aktif</span><span className="text-base font-black text-[#1B9C90]">{(stats?.pasien_aktif || 0).toLocaleString()}</span></div><div className="text-center space-y-0.5"><span className="text-[10px] font-bold text-slate-400 uppercase block">Tidak Aktif</span><span className="text-base font-black text-slate-500">{(stats?.pasien_tidak_aktif || 0).toLocaleString()}</span></div></div>
           </CardContent>
         </Card>
