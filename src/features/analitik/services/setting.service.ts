@@ -47,8 +47,19 @@ export const settingService = {
   // ==========================================
 
   getUsers: async () => {
-    const response = await chatbotClient.get("/api/v1/users/");
-    return response.data;
+    console.log("[UserManagement] Mengambil data pengguna dari API...");
+    try {
+      const response = await chatbotClient.get("/api/v1/users/");
+      console.log("[UserManagement] Data pengguna berhasil diambil:", response.data);
+      return response.data;
+    } catch (error: any) {
+      console.error("[UserManagement] Error mengambil data pengguna:", {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status
+      });
+      throw error;
+    }
   },
 
   /**
