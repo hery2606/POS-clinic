@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { settingService } from '@/features/analitik/services/setting.service';
-// ponytail: reverted client bcrypt; backend now handles it natively.
+import bcrypt from 'bcryptjs';
 
 export const ChangePasswordSection = () => {
   const { user: currentUser } = useAuth();
@@ -41,7 +41,8 @@ export const ChangePasswordSection = () => {
     setErrors([]); setStatus('loading');
     
     try {
-      await settingService.updateUser(currentUser.id, { password: form.newPassword });
+      const hashedNewPassword = await bcrypt.hash(form.newPassword, 12);
+      await settingService.updateUser(currentUser.id, { password: hashedNewPassword });
       setStatus('success');
       setForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setTimeout(() => setStatus('idle'), 3000);

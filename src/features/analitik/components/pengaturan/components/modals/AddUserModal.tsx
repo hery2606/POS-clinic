@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { User, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle, X, UserPlus } from 'lucide-react';
+import bcrypt from 'bcryptjs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { settingService } from '@/features/analitik/services/setting.service';
 import { logActivity } from '@/features/analitik/utils/activityLogger';
-// ponytail: reverted client bcrypt; backend now handles it natively.
 
 type AddUserModalProps = { isOpen: boolean; onClose: () => void; onUserAdded: (u: any) => void; existingUsersCount: number };
 
@@ -38,15 +38,39 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onU
     const email = `${form.emailPrefix.trim().toLowerCase()}@klinik.com`;
 
     try {
-      const res = await settingService.createUser({ name: form.name, email, password: form.password, role: form.role });
+      const hashedPassword = await bcrypt.hash(form.password, 12);
+      const newId = crypto.randomUUID();
+      const payload = { 
+        id: newId,
+        name: form.name, 
+        email, 
+        password: hashedPassword, 
+        role: form.role,
+        isActive: true
+      };
+      const res = await settingService.createUser(payload);
       logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', detail: `Tambah user: ${form.name} (${email}) sbg ${form.role}`, target_name: 'User', target_id: res.user?.id });
       
-      onUserAdded({ id: res.user?.id || `USR-${String(existingUsersCount + 1).padStart(3, '0')}`, name: res.user?.name || form.name, email: res.user?.email || email, role: res.user?.role || form.role, status: 'AKTIF', createdAt: new Date().toISOString().split('T')[0] });
+      onUserAdded({ id: res.user?.id || newId, name: res.user?.name || form.name, email: res.user?.email || email, role: res.user?.role || form.role, status: 'AKTIF', createdAt: new Date().toISOString().split('T')[0] });
       setMsg(res.message || 'User berhasil ditambahkan!'); setStatus('success');
       setForm({ name: '', emailPrefix: '', password: '', confirmPassword: '', role: 'KASIR' });
       setTimeout(() => { onClose(); setStatus('idle'); setMsg(''); }, 1500);
     } catch (err: any) {
-      const m = err.response?.data?.message || err.message || 'Gagal menambahkan user.';
+      console.error("CREATE USER ERROR:", err.response?.data);
+      let m = 'Gagal menambahkan user.';
+      if (err.response?.data?.detail) {
+        if (Array.isArray(err.response.data.detail)) {
+          m = err.response.data.detail.map((d: any) => `${d.loc?.join('.') || 'Field'}: ${d.msg}`).join(', ');
+        } else if (typeof err.response.data.detail === 'string') {
+          m = err.response.data.detail;
+        }
+      } else if (err.response?.data?.message) {
+        m = Array.isArray(err.response.data.message) ? err.response.data.message.join(', ') : err.response.data.message;
+      } else if (err.response?.data) {
+        m = JSON.stringify(err.response.data);
+      } else if (err.message) {
+        m = err.message;
+      }
       setErrs([m]); setStatus('idle');
       logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', status: 'FAILED', detail: `Gagal tambah user: ${form.name}`, error_message: m, target_name: 'User' });
     }

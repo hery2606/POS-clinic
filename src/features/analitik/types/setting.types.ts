@@ -63,10 +63,12 @@ export interface RevokeSessionResponse {
 }
 
 export interface CreateUserRequest {
+  id?: string;
   name: string;
   email: string;
   password?: string;
   role: string;
+  isActive?: boolean;
 }
 
 export interface UserDetail {

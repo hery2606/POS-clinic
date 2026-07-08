@@ -3,7 +3,7 @@ import { Eye, EyeOff, X, Edit3, AlertCircle, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { settingService } from "@/features/analitik/services/setting.service";
-// ponytail: reverted client bcrypt; backend now handles it natively.
+import bcrypt from "bcryptjs";
 
 type EditUserModalProps = {
   isOpen: boolean;
@@ -51,8 +51,11 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
       name: form.name,
       email: form.email,
       role: form.role,
+      isActive: user.status === 'AKTIF',
     };
-    if (form.password) payload.password = form.password;
+    if (form.password) {
+      payload.password = await bcrypt.hash(form.password, 12);
+    }
 
     try {
       await settingService.updateUser(user.id, payload);
@@ -63,11 +66,20 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
         setStatus("idle");
       }, 1000);
     } catch (err: any) {
-      setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Gagal update data pengguna",
-      );
+      console.error("UPDATE USER ERROR:", err.response?.data);
+      let m = "Gagal update data pengguna";
+      if (err.response?.data?.detail) {
+        if (Array.isArray(err.response.data.detail)) {
+          m = err.response.data.detail.map((d: any) => `${d.loc?.join('.') || 'Field'}: ${d.msg}`).join(', ');
+        } else if (typeof err.response.data.detail === 'string') {
+          m = err.response.data.detail;
+        }
+      } else if (err.response?.data?.message) {
+        m = err.response.data.message;
+      } else if (err.message) {
+        m = err.message;
+      }
+      setError(m);
       setStatus("idle");
     }
   };
