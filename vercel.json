@@ -10,7 +10,7 @@
     },
     {
       "source": "/proxy/rme/:path*",
-      "destination": "https://smartclinic-rekam-medis.onrender.com/:path*"
+      "destination": "https://smartclinic-rekam-medis-production.up.railway.app/:path*"
     },
     {
       "source": "/proxy/ai/:path*",
