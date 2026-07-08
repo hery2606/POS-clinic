@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/proxy/chatbot/:path*",
-      "destination": "/api/chatbotProxy?targetPath=:path*"
+      "destination": "https://clinic-analytics-api-production.up.railway.app/:path*"
     },
     {
       "source": "/proxy/warehouse/:path*",
-      "destination": "/api/warehouseProxy?targetPath=:path*"
+      "destination": "https://system-inventory-management.onrender.com/:path*"
     },
     {
       "source": "/proxy/rme/:path*",
