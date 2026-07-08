@@ -30,9 +30,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
     if (get().isLoaded || get().isLoading) return;
     set({ isLoading: true });
     try {
-      console.log("[UserStore] Mulai fetchUsers...");
       const data = await settingService.getUsers();
-      console.log("[UserStore] Data dari service:", data);
       const rawUsers = Array.isArray(data) ? data : data.data || [];
       const mappedUsers = rawUsers.map((u: any) => ({
         id: u.id,
@@ -42,10 +40,9 @@ export const useUserStore = create<UserStore>((set, get) => ({
         status: u.isActive ? 'AKTIF' : 'NONAKTIF',
         createdAt: u.createdAt || new Date().toISOString()
       }));
-      console.log("[UserStore] Data berhasil di-map:", mappedUsers);
       set({ users: mappedUsers, isLoaded: true });
     } catch (error) {
-      console.error("[UserStore] Gagal memuat pengguna:", error);
+      console.error("Gagal memuat pengguna:", error);
     } finally {
       set({ isLoading: false });
     }
