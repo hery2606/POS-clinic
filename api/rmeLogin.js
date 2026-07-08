@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const targetUrl = process.env.VITE_API_RME_URL || 'https://smartclinic-rekam-medis.onrender.com';
+    const targetUrl = process.env.VITE_API_RME_URL || 'https://smartclinic-rekam-medis-production.up.railway.app';
     const response = await fetch(`${targetUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: {

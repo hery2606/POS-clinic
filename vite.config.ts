@@ -48,7 +48,7 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '/proxy/rme': {
-          target: env.VITE_API_RME_URL || 'https://smartclinic-rekam-medis.onrender.com',
+          target: env.VITE_API_RME_URL || 'https://smartclinic-rekam-medis-production.up.railway.app',
           changeOrigin: true,
           secure: false,
           proxyTimeout: 10000,
