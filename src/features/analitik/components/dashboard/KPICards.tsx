@@ -138,7 +138,11 @@ export const KpiCards = ({ filters }: KPICardsProps) => {
       ];
     }
 
-    // 🟢 Filter rincian harian berdasarkan tahun & bulan yang dipilih
+    // 🟢 Ambil data bulanan untuk kalkulasi filter bulan/tahun (karena rincian harian biasanya hanya 30 hari terakhir)
+    const trenBulanan = rawData.grafik_tren_bulanan || rawData.grafikTrenBulanan || [];
+    const isCurrentMonth = Number(monthlyYear) === new Date().getFullYear() && Number(startMonth) === (new Date().getMonth() + 1);
+    
+    // Filter rincian harian hanya untuk metrik tambahan (layanan, obat, transaksi)
     const filtered = rincianHarian.filter((item: any) => {
       const itemDate = new Date(item.tanggal);
       if (isNaN(itemDate.getTime())) return false;
@@ -160,14 +164,29 @@ export const KpiCards = ({ filters }: KPICardsProps) => {
     const totalObat = filtered.reduce((sum: number, item: any) => sum + (item.pendapatan_obat || 0), 0);
 
     if (selectedPeriod === "monthly") {
+      // Jika bulan ini, gunakan total dari API langsung. Jika bulan lalu, cari di grafik bulanan, atau fallback ke sum harian.
+      let totalRevenueMonthly = 0;
+      if (isCurrentMonth) {
+        totalRevenueMonthly = rawData.total_pendapatan_bulan_ini ?? rawData.totalPendapatanBulanIni ?? 0;
+      } else {
+        // Coba cari dari tren bulanan berdasarkan index (0 = Jan, 1 = Feb, dll)
+        const monthIndex = Number(startMonth) - 1;
+        const monthData = trenBulanan[monthIndex]; 
+        if (monthData) {
+          totalRevenueMonthly = monthData.total || monthData.total_pendapatan || 0;
+        } else {
+          totalRevenueMonthly = filtered.reduce((sum: number, item: any) => sum + (item.total_pendapatan || 0), 0);
+        }
+      }
+
       const activeMonthsCount = Number(endMonth) - Number(startMonth) + 1;
-      const avgMonthly = totalRevenue / Math.max(activeMonthsCount, 1);
-      const isPositive = totalRevenue > 0;
+      const avgMonthly = totalRevenueMonthly / Math.max(activeMonthsCount, 1);
+      const isPositive = totalRevenueMonthly > 0;
 
       return [
         {
-          title: "Total Pendapatan",
-          value: formatCurrency(totalRevenue),
+          title: "Total Pendapatan Bulan Ini",
+          value: formatCurrency(totalRevenueMonthly),
           trend: "Periode terpilih",
           isPositive,
           icon: Coins
@@ -204,14 +223,19 @@ export const KpiCards = ({ filters }: KPICardsProps) => {
     }
 
     if (selectedPeriod === "yearly") {
+      // Untuk 1 tahun penuh, jumlahkan dari grafik bulanan (semua bulan di tahun tsb)
+      const totalRevenueYearly = trenBulanan.length > 0 
+        ? trenBulanan.reduce((sum: number, item: any) => sum + (item.total || item.total_pendapatan || 0), 0)
+        : filtered.reduce((sum: number, item: any) => sum + (item.total_pendapatan || 0), 0);
+
       const activeYearsCount = Number(endYear) - Number(startYear) + 1;
-      const avgYearly = totalRevenue / Math.max(activeYearsCount, 1);
-      const isPositive = totalRevenue > 0;
+      const avgYearly = totalRevenueYearly / Math.max(activeYearsCount, 1);
+      const isPositive = totalRevenueYearly > 0;
 
       return [
         {
-          title: "Total Pendapatan",
-          value: formatCurrency(totalRevenue),
+          title: "Pendapatan 1 Tahun Penuh",
+          value: formatCurrency(totalRevenueYearly),
           trend: "Kolektif tahunan",
           isPositive,
           icon: Coins

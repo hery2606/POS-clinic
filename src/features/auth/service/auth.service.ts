@@ -233,6 +233,19 @@ class AuthService {
     return user ? JSON.parse(user) : null;
   }
 
+  static updateUser(updates: Partial<User>): User | null {
+    const currentUser = this.getUser();
+    if (!currentUser) return null;
+    
+    const updatedUser = { ...currentUser, ...updates };
+    if (localStorage.getItem('user')) {
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+    } else if (sessionStorage.getItem('user')) {
+      sessionStorage.setItem('user', JSON.stringify(updatedUser));
+    }
+    return updatedUser;
+  }
+
   static isAuthenticated(): boolean {
     return !!this.getToken();
   }

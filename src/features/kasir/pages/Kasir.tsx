@@ -39,6 +39,16 @@ export const KasirPage = () => {
     }
   }, [queuePatients, selectedPatient]);
 
+  // 🟢 SINKRONISASI OTOMATIS: Perbarui selectedPatient jika ada perubahan data dari backend (mirip PatientQueue)
+  useEffect(() => {
+    if (selectedPatient && billingResponse?.data) {
+      const updatedPatient = billingResponse.data.find(p => p.id === selectedPatient.id);
+      if (updatedPatient && JSON.stringify(updatedPatient) !== JSON.stringify(selectedPatient)) {
+        setSelectedPatient(updatedPatient);
+      }
+    }
+  }, [billingResponse?.data, selectedPatient]);
+
   // 🟢 OTOMATISASI CONTEXT: Langsung daftarkan data ke panel kanan setiap kali pasien dipilih
   useEffect(() => {
     if (selectedPatient) {

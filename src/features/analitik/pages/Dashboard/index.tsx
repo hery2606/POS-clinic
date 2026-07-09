@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useOutletContext } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { KpiCards } from "@/features/analitik/components/dashboard/KPICards";
-import { AiInsightBannerV2 } from "@/features/analitik/components/dashboard/components/AiInsightBannerV2";
+import { AiInsightBanner } from "@/features/analitik/components/dashboard/components/AiInsightBanner";
 import { ChartBarMixed } from "@/features/analitik/components/dashboard/components/ChartBarMixed";
 import { ChartBarStacked } from "@/features/analitik/components/dashboard/components/ChartBarStacked";
 import { PaymentMethodChart } from "@/features/analitik/components/dashboard/components/PaymentMethodChart";
@@ -87,7 +87,7 @@ export const DashboardPage = () => {
   return (
     <div className="min-h-screen p-6">
       <div className="mb-8">
-        <AiInsightBannerV2 />
+        <AiInsightBanner />
         <div className="mt-6" ref={refs.chartArea}><ChartAreaInteractive filters={filters} /></div>
       </div>
 

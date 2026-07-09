@@ -51,12 +51,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setError(null);
   };
 
+  const updateUser = (updates: Partial<User>) => {
+    const updatedUser = AuthService.updateUser(updates);
+    if (updatedUser) setUser(updatedUser);
+  };
+
   const value: AuthContextType = {
     user,
     isLoading,
     isAuthenticated: !!user,
     login,
     logout,
+    updateUser,
     error,
   };
 

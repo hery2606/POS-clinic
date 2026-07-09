@@ -1,5 +1,6 @@
 import { aiClient, posClient, chatbotClient } from "@/api";
 import { logActivity } from "@/features/analitik/utils/activityLogger";
+import AuthService from "@/features/auth/service/auth.service";
 import { 
   type ActivityLogResponse, 
   type SessionResponse, 
@@ -23,7 +24,9 @@ export const settingService = {
    * Mengambil sesi login aktif dan pelacakan IP
    */
   getSessions: async (): Promise<SessionResponse> => {
-    const response = await aiClient.get<SessionResponse>("/api/v1/settings/sessions");
+    const user = AuthService.getUser();
+    const userId = user?.id || "";
+    const response = await aiClient.get<SessionResponse>(`/api/v1/settings/sessions?user_id=${userId}`);
     return response.data;
   },
 
@@ -39,6 +42,14 @@ export const settingService = {
       target_id: idSesi,
       detail: `Mencabut sesi ${idSesi}`
     });
+    return response.data;
+  },
+
+  /**
+   * Mengirim sinyal heartbeat agar sesi tetap aktif
+   */
+  heartbeatSession: async (idSesi: string): Promise<any> => {
+    const response = await aiClient.patch(`/api/v1/settings/sessions/${idSesi}/heartbeat`);
     return response.data;
   },
 

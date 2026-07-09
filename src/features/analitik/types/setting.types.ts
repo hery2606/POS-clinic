@@ -42,14 +42,21 @@ export interface SessionItem {
 }
 
 export interface CurrentSession {
+  id_sesi?: string;
   ip_address: string;
   browser_os: string;
   status: string;
 }
 
+export interface SessionSummary {
+  total: number;
+  aktif: number;
+  tidak_aktif: number;
+}
+
 export interface SessionData {
-  sesi_saat_ini: CurrentSession;
-  sesi_aktif_lainnya: SessionItem[];
+  summary: SessionSummary;
+  list_perangkat: SessionItem[];
 }
 
 export interface SessionResponse {

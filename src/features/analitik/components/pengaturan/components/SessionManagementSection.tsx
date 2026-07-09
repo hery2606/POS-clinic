@@ -17,7 +17,8 @@ const mapSession = (item: any, isCurrent: boolean) => {
     lastActive: isCurrent ? 'Baru saja' : item.login_terakhir,
     loginTime: isCurrent ? 'Sedang Aktif' : item.login_terakhir,
     status: isCurrent || item.status?.toLowerCase() === 'aktif' ? 'active' : 'inactive',
-    isCurrent
+    isCurrent,
+    rawId: item.id_sesi
   };
 };
 
@@ -30,29 +31,80 @@ export const SessionManagementSection = () => {
     try {
       setIsLoading(true); setIsError(false);
       const res = await settingService.getSessions();
+      
+      // Backend mengembalikan struktur: { summary: {...}, list_perangkat: [...] }
       if (res.status === 'success' && res.data) {
-        setSessions([
-          ...(res.data.sesi_saat_ini ? [mapSession(res.data.sesi_saat_ini, true)] : []),
-          ...(res.data.sesi_aktif_lainnya || []).map((s: any) => mapSession(s, false))
-        ]);
+        const perangkatList = res.data.list_perangkat || [];
+        
+        setSessions(
+          perangkatList.map((s: any) => mapSession(s, false)) // Saat ini kita asumsikan tidak ada flag isCurrent spesifik dari backend
+        );
+        
+        // Return id sesi yang paling terakhir (jika ada) untuk heartbeat sementara waktu
+        // Idealnya backend mengembalikan flag 'is_current_session' di list_perangkat
+        if (perangkatList.length > 0) {
+           // Asumsi item pertama adalah sesi saat ini jika tidak ada indikator lain
+           const currentSession = perangkatList[0];
+           setSessions(p => {
+             const newSessions = [...p];
+             if(newSessions.length > 0) newSessions[0].isCurrent = true;
+             return newSessions;
+           });
+           return currentSession.id_sesi;
+        }
       }
     } catch { setIsError(true); } finally { setIsLoading(false); }
+    return null;
   };
 
-  useEffect(() => { fetchSessions(); }, []);
+  useEffect(() => { 
+    let interval: any;
+    
+    const init = async () => {
+      const currentId = await fetchSessions();
+      if (currentId) {
+        // Heartbeat tiap 3 menit (180000ms)
+        interval = setInterval(() => {
+          settingService.heartbeatSession(currentId).catch(() => console.error("Heartbeat failed"));
+        }, 180000);
+      }
+    };
+    
+    init();
 
-  const handleLogout = async (id: string) => {
-    if (id === 'current' || !confirm('Yakin hentikan sesi ini?')) return;
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, []);
+
+  const handleLogout = async (id: string, isCurrent: boolean) => {
+    if (isCurrent) {
+      if (!confirm('Ini adalah sesi Anda saat ini. Anda akan logout jika dilanjutkan. Yakin?')) return;
+    } else {
+      if (!confirm('Yakin hentikan sesi ini?')) return;
+    }
+    
     try {
-      await settingService.revokeSession(id);
-      setSessions(p => p.filter(s => s.id !== id));
+      // Backend butuh id aslinya, bukan alias 'current'
+      const actualId = isCurrent ? sessions.find(s => s.isCurrent)?.rawId || 'current' : id;
+      await settingService.revokeSession(actualId);
+      
+      if (isCurrent) {
+        // Jika sesi saat ini yang di-revoke, force logout & redirect ke login
+        window.location.href = '/login';
+      } else {
+        setSessions(p => p.filter(s => s.id !== id));
+      }
     } catch { alert("Gagal menghentikan sesi."); }
   };
 
   const handleLogoutOther = async () => {
     if (!confirm('Logout semua sesi lain?')) return;
     try {
-      await Promise.all(sessions.filter(s => !s.isCurrent).map(s => settingService.revokeSession(s.id)));
+      // Untuk revoke sesi lain, pastikan id aslinya yang dikirim
+      // Karena mapSession mapping id menjadi 'current' untuk sesi saat ini, kita harus tangani
+      const otherSessions = sessions.filter(s => !s.isCurrent);
+      await Promise.all(otherSessions.map(s => settingService.revokeSession(s.id)));
       setSessions(p => p.filter(s => s.isCurrent));
     } catch { alert("Gagal logout beberapa sesi."); fetchSessions(); }
   };
@@ -102,7 +154,8 @@ export const SessionManagementSection = () => {
                   <div><span className="text-slate-500">Aktivitas</span><p className="font-semibold">{s.lastActive}</p></div>
                 </div>
               </div>
-              {!s.isCurrent && <Button onClick={() => handleLogout(s.id)} variant="ghost" size="sm" className="text-red-600"><LogOut className="w-4 h-4" /></Button>}
+              {!s.isCurrent && <Button onClick={() => handleLogout(s.id, s.isCurrent)} variant="ghost" size="sm" className="text-red-600"><LogOut className="w-4 h-4" /></Button>}
+              {s.isCurrent && <Button onClick={() => handleLogout(s.id, s.isCurrent)} variant="ghost" size="sm" className="text-red-600" title="Logout Sesi Ini"><LogOut className="w-4 h-4" /></Button>}
             </div>
           )) : <div className="text-center py-8 text-slate-500"><Clock className="w-8 h-8 mx-auto opacity-50 mb-2"/>Tidak ada sesi</div>}
         </div>

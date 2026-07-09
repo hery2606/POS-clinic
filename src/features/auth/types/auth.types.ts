@@ -23,5 +23,6 @@ export interface AuthContextType {
   isAuthenticated: boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
   logout: () => void;
+  updateUser: (updates: Partial<User>) => void;
   error: string | null;
 }

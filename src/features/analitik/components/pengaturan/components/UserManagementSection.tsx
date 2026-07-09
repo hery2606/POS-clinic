@@ -292,6 +292,7 @@ export const UserManagementSection = () => {
         onClose={() => setIsAddOpen(false)}
         onUserAdded={addUser}
         existingUsersCount={users.length}
+        users={users}
       />
       <DeleteUserModal
         isOpen={!!deleteId}
@@ -304,6 +305,7 @@ export const UserManagementSection = () => {
         onClose={() => setEditUser(null)}
         onUserUpdated={(u) => updateUser(u.id, u)}
         user={editUser}
+        users={users}
       />
     </div>
   );
