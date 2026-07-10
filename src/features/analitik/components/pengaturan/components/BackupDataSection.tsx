@@ -5,37 +5,63 @@ import { Download, RotateCw, Trash2, Calendar, FileText, CheckCircle, AlertCircl
 import { logActivity } from '@/features/analitik/utils/activityLogger';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { settingService } from '@/features/analitik/services/setting.service';
+import { toast } from 'sonner';
 
-type BackupItem = { id: string; name: string; size: string; date: string; status: 'success' | 'failed'; type: 'full' | 'incremental' };
-
-const INITIAL_BACKUPS: BackupItem[] = [
-  { id: '1', name: 'Backup_2026_06_08_Full', size: '245.5 MB', date: '08 Juni 2026 - 14:30', status: 'success', type: 'full' },
-  { id: '2', name: 'Backup_2026_06_07_Incremental', size: '45.2 MB', date: '07 Juni 2026 - 15:45', status: 'success', type: 'incremental' },
-  { id: '3', name: 'Backup_2026_06_06_Full', size: '230.8 MB', date: '06 Juni 2026 - 14:15', status: 'success', type: 'full' },
-  { id: '4', name: 'Backup_2026_06_05_Incremental', size: '38.5 MB', date: '05 Juni 2026 - 16:00', status: 'failed', type: 'incremental' }
-];
+type BackupItem = { id: string; name: string; size: string; date: string; status: 'success' | 'failed' | 'Proses'; type: 'full' | 'incremental' | string };
 
 export const BackupDataSection = () => {
   const [backups, setBackups] = useState<BackupItem[]>([]);
+  const [metrics, setMetrics] = useState({ total: 0, success: 0, failed: 0 });
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  useEffect(() => setBackups(INITIAL_BACKUPS), []);
+  const fetchBackups = async () => {
+    try {
+      const res = await settingService.getBackupSummary();
+      if (res?.data) {
+        setMetrics({
+          total: res.data.metrik_backup?.total_backup || 0,
+          success: res.data.metrik_backup?.backup_sukses || 0,
+          failed: res.data.metrik_backup?.backup_gagal || 0
+        });
+        
+        const history = res.data.riwayat_backup || [];
+        const mapped = history.map((item: any) => ({
+          id: item.id,
+          name: item.file_name || `Backup_${new Date(item.created_at).getTime()}`,
+          size: item.size || '0 MB',
+          date: new Date(item.created_at).toLocaleString('id-ID'),
+          status: item.status?.toLowerCase() === 'berhasil' ? 'success' : item.status?.toLowerCase() === 'gagal' ? 'failed' : 'Proses',
+          type: item.tipe || 'full'
+        }));
+        setBackups(mapped);
+      }
+    } catch (error) {
+      console.error('Failed to fetch backup summary', error);
+    }
+  };
 
-  const handleCreate = () => {
-    setIsBackingUp(true); setProgress(0);
-    const int = setInterval(() => {
-      setProgress(p => {
-        if (p >= 100) {
-          clearInterval(int); setIsBackingUp(false);
-          const nb: BackupItem = { id: Date.now().toString(), name: `Backup_${Date.now()}_Full`, size: '248.3 MB', date: new Date().toLocaleString('id-ID'), status: 'success', type: 'full' };
-          setBackups(prev => [nb, ...prev]);
-          logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', detail: `Backup penuh: ${nb.name}`, target_name: 'Backup' });
-          return 100;
-        }
-        return p + Math.random() * 30;
-      });
-    }, 300);
+  useEffect(() => {
+    fetchBackups();
+  }, []);
+
+  const handleCreate = async () => {
+    setIsBackingUp(true);
+    setProgress(25);
+    try {
+      await settingService.createBackup();
+      setProgress(100);
+      logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', detail: `Membuat backup baru`, target_name: 'Backup' });
+      toast.success("Proses backup berhasil dimulai");
+      await fetchBackups();
+    } catch (error: any) {
+      console.error('Failed to create backup', error);
+      toast.error(error?.response?.data?.detail || error?.message || 'Gagal memulai proses backup');
+      setProgress(0);
+    } finally {
+      setIsBackingUp(false);
+    }
   };
 
   const handleDownload = (b: BackupItem) => {
@@ -52,9 +78,9 @@ export const BackupDataSection = () => {
   };
 
   const stats = [
-    { title: 'Total Backup', val: backups.length, icon: FileText, color: 'blue', desc: 'File backup tersimpan' },
-    { title: 'Backup Sukses', val: backups.filter(b => b.status === 'success').length, icon: CheckCircle, color: 'green', desc: 'Siap recovery' },
-    { title: 'Backup Gagal', val: backups.filter(b => b.status === 'failed').length, icon: AlertCircle, color: 'red', desc: 'Perlu perhatian' }
+    { title: 'Total Backup', val: metrics.total, icon: FileText, color: 'blue', desc: 'File backup tersimpan' },
+    { title: 'Backup Sukses', val: metrics.success, icon: CheckCircle, color: 'green', desc: 'Siap recovery' },
+    { title: 'Backup Gagal', val: metrics.failed, icon: AlertCircle, color: 'red', desc: 'Perlu perhatian' }
   ];
 
   return (

@@ -31,5 +31,21 @@ export const aiInsightService = {
       params: { period },
     });
     return response.data;
+  },
+
+  /**
+   * Generate Invoice Umum Real
+   */
+  generateInvoiceUmum: async (payload: { transactionId: string; no_invoice: string }): Promise<any> => {
+    const response = await aiClient.post('/api/v1/ai/invoice/umum', payload);
+    return response.data;
+  },
+
+  /**
+   * Kirim Invoice ke WhatsApp
+   */
+  sendInvoiceWa: async (payload: { target: string; nama_pasien: string; attachment_url: string; filename: string; status_pembayaran: string }): Promise<any> => {
+    const response = await aiClient.post('/api/v1/ai/invoice/send-wa', payload);
+    return response.data;
   }
 };

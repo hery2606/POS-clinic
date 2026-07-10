@@ -183,20 +183,30 @@ class AuthService {
   }
 
   private static async apiLogin(credentials: LoginCredentials): Promise<AuthResponse> {
-    const response = await fetch(`${this.API_INTERNAL_URL}/api/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: credentials.email,
-        password: credentials.password,
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${this.API_INTERNAL_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: credentials.email,
+          password: credentials.password,
+        }),
+      });
+    } catch (error) {
+      throw new Error('Sistem sedang dalam perbaikan atau tidak dapat dijangkau. Silakan coba beberapa saat lagi.');
+    }
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || 'Login gagal');
+      let errorData;
+      try {
+        errorData = await response.json();
+      } catch (e) {
+        throw new Error('Terjadi kesalahan pada sistem. Silakan coba lagi.');
+      }
+      throw new Error(errorData?.message || 'Login gagal');
     }
 
     const data = await response.json();

@@ -91,5 +91,18 @@ export const settingService = {
       console.error("Gagal catat log:", error);
       throw error;
     }
+  },
+
+  createBackup: async () => {
+    const dateStr = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const fileName = `Backup_Klinik_${dateStr}.zip`;
+    // Menggunakan query parameters karena backend sepertinya tidak membaca JSON body
+    const response = await aiClient.post(`/api/v1/settings/backup/create?file_name=${fileName}&backup_type=Manual&file_size=0%20MB`);
+    return response.data;
+  },
+
+  getBackupSummary: async () => {
+    const response = await aiClient.get('/api/v1/settings/backup/summary');
+    return response.data;
   }
 };

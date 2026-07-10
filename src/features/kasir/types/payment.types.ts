@@ -37,6 +37,7 @@ export interface PaymentStatusResponse {
 export interface PatientInfo {
   id: string;
   name: string;
+  phone?: string;
   insuranceType: 'UMUM' | 'BPJS' | string;
 }
 

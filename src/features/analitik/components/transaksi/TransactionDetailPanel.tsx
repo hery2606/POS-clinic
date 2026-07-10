@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Calendar, User, Printer, Send, QrCode, Clock, ArrowRightLeft, CornerDownRight } from "lucide-react";
+import { Calendar, User, Printer, Send, QrCode, Clock, ArrowRightLeft, CornerDownRight, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { billingPosService } from "@/features/kasir/services/billing.pos.service";
 import { paymentService } from "@/features/kasir/services/payment.service";
 import { logActivity } from '@/features/analitik/utils/activityLogger';
+import { aiInsightService } from "@/features/analitik/services/ai-insight.service";
+import { toast } from "sonner";
 
 interface Props { transactionId: string | null; onPrintReceipt?: () => void; onSendWhatsApp?: () => void; }
 
 export function TransactionDetailPanel({ transactionId, onPrintReceipt, onSendWhatsApp }: Props) {
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+
   const { data: bData, isLoading: bLoad } = useQuery({ queryKey: ['billingDetail', transactionId], queryFn: () => billingPosService.getTransactionById(transactionId!), enabled: !!transactionId });
   const { data: pData, isLoading: pLoad } = useQuery({ queryKey: ['paymentHistory', transactionId], queryFn: () => paymentService.getTransactionHistory(transactionId!), enabled: !!transactionId });
 
@@ -35,6 +40,78 @@ export function TransactionDetailPanel({ transactionId, onPrintReceipt, onSendWh
 
   const getStatusStyle = (s: string) => s === "LUNAS" ? "bg-[#DFF6F2] text-[#1B9C90]" : s === "PARTIAL" ? "bg-orange-50 text-orange-500" : "bg-[#FFF9EB] text-[#F2A618]";
   const fDate = (d?: string) => d ? new Date(d).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
+
+  const handleGenerateInvoice = async () => {
+    if (!transactionId) return;
+    setIsGenerating(true);
+    try {
+      const invoiceNo = bill?.noInvoice || `TRX-${String(transactionId).slice(0, 8).toUpperCase()}`;
+      logActivity({ action: 'EXPORT_PDF', module: 'KASIR', detail: `Generate AI Invoice: ${invoiceNo}`, target_name: 'Transaksi', target_id: transactionId });
+      const payload = {
+        transactionId: transactionId,
+        no_invoice: invoiceNo
+      };
+      const res = await aiInsightService.generateInvoiceUmum(payload);
+      toast.success(res?.message || "Invoice berhasil di-generate");
+      if (onPrintReceipt) onPrintReceipt();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.detail || error?.message || "Gagal generate invoice");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleSendWa = async () => {
+    if (!transactionId) return;
+    setIsSending(true);
+    try {
+      const invoiceNo = bill?.noInvoice || `TRX-${String(transactionId).slice(0, 8).toUpperCase()}`;
+      const patientName = bill?.janji?.pasien?.namaLengkap || pData?.data?.patient?.name || "Pasien Umum";
+      let rawPhone = bill?.janji?.pasien?.noTelp || pData?.data?.patient?.phone || "6280000000000";
+      
+      // Standarisasi nomor telepon untuk API WhatsApp (ubah 08 menjadi 628)
+      let targetPhone = rawPhone.replace(/\D/g, ''); // Hapus karakter non-digit
+      if (targetPhone.startsWith('0')) {
+        targetPhone = '62' + targetPhone.substring(1);
+      }
+      
+      const status = bill?.status || 'PENDING';
+      
+      logActivity({ action: 'SEND_WA_REMINDER', module: 'KASIR', detail: `Kirim WA untuk: ${invoiceNo}`, target_name: 'Transaksi', target_id: transactionId });
+      
+      // 1. Generate PDF terlebih dahulu
+      toast.info("Membuat dokumen invoice PDF...");
+      const genPayload = { transactionId: transactionId, no_invoice: invoiceNo };
+      const genRes = await aiInsightService.generateInvoiceUmum(genPayload);
+      console.log("[DEBUG] Response Generate Invoice:", genRes);
+      
+      // Ambil URL PDF dari response (menyesuaikan kemungkinan struktur key dari backend)
+      const pdfUrl = genRes?.url || genRes?.data?.url || genRes?.pdf_url || genRes?.download_url || genRes?.file_url;
+      
+      if (!pdfUrl) {
+        throw new Error("Gagal mendapatkan URL PDF dari server AI.");
+      }
+
+      toast.info("Dokumen siap, mengirim ke WhatsApp...");
+      
+      // 2. Kirim ke WA
+      const sendPayload = {
+        target: targetPhone,
+        nama_pasien: patientName,
+        attachment_url: pdfUrl,
+        filename: `${invoiceNo}.pdf`,
+        status_pembayaran: status
+      };
+
+      const res = await aiInsightService.sendInvoiceWa(sendPayload);
+      toast.success(res?.message || "Invoice berhasil dikirim ke WhatsApp");
+      if (onSendWhatsApp) onSendWhatsApp();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.detail || error?.message || "Gagal mengirim WhatsApp");
+    } finally {
+      setIsSending(false);
+    }
+  };
 
   return (
     <Card className="bg-white rounded-[24px] border border-[#DFE6EB] p-6 shadow-sm w-full max-w-md space-y-6">
@@ -104,8 +181,12 @@ export function TransactionDetailPanel({ transactionId, onPrintReceipt, onSendWh
       </div>
 
       <div className="grid grid-cols-2 gap-3 pt-2">
-        <Button onClick={() => { logActivity({ action: 'EXPORT_PDF', module: 'KASIR', detail: `Cetak struk: ${bill?.noInvoice || transactionId}`, target_name: 'Transaksi', target_id: transactionId ?? undefined }); setTimeout(() => onPrintReceipt?.(), 300); }} variant="outline" className="border-[#DFE6EB] hover:bg-[#F4F7F9] font-bold h-11 rounded-xl shadow-none"><Printer className="w-4 h-4 mr-2" /> Cetak Struk</Button>
-        <Button onClick={() => { onSendWhatsApp?.(); logActivity({ action: 'SEND_WA_REMINDER', module: 'KASIR', detail: `Kirim WA untuk: ${bill?.noInvoice || transactionId}`, target_name: 'Transaksi', target_id: transactionId ?? undefined }); }} variant="outline" className="border-[#DFE6EB] hover:bg-[#F4F7F9] font-bold h-11 rounded-xl shadow-none"><Send className="w-4 h-4 mr-2" /> Kirim WA</Button>
+        <Button onClick={handleGenerateInvoice} disabled={isGenerating} variant="outline" className="border-[#DFE6EB] hover:bg-[#F4F7F9] font-bold h-11 rounded-xl shadow-none">
+          {isGenerating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Printer className="w-4 h-4 mr-2" />} Cetak Struk
+        </Button>
+        <Button onClick={handleSendWa} disabled={isSending} variant="outline" className="border-[#DFE6EB] hover:bg-[#F4F7F9] font-bold h-11 rounded-xl shadow-none">
+          {isSending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />} Kirim WA
+        </Button>
       </div>
     </Card>
   );

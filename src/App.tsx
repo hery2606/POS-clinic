@@ -39,9 +39,12 @@ const LoadingFallback = () => (
   </div>
 );
 
+import { Toaster } from "@/components/ui/sonner";
+
 function App() {
   return (
     <AuthProvider>
+      <Toaster />
       <Router>
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
