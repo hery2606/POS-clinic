@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { User, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle, X, UserPlus } from 'lucide-react';
+import { User, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle, X, UserPlus, Zap } from 'lucide-react';
+
+import zxcvbn from 'zxcvbn';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Card, CardContent } from '@/components/ui/card';
 import { settingService } from '@/features/analitik/services/setting.service';
 import { logActivity } from '@/features/analitik/utils/activityLogger';
-// ponytail: reverted client bcrypt; backend now handles it natively.
 
-type AddUserModalProps = { isOpen: boolean; onClose: () => void; onUserAdded: (u: any) => void; existingUsersCount: number };
+type AddUserModalProps = { isOpen: boolean; onClose: () => void; onUserAdded: (u: any) => void; existingUsersCount: number; users: any[] };
 
-export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onUserAdded, existingUsersCount }) => {
+export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onUserAdded, existingUsersCount, users }) => {
   const [form, setForm] = useState({ name: '', emailPrefix: '', password: '', confirmPassword: '', role: 'KASIR' as 'SUPER_ADMIN' | 'KASIR' });
   const [showPwd, setShowPwd] = useState({ p: false, c: false });
   const [errs, setErrs] = useState<string[]>([]);
@@ -24,10 +26,26 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onU
     if (!form.name.trim()) e.push('Nama wajib diisi');
     if (!form.emailPrefix.trim()) e.push('Username wajib diisi');
     else if (/[^a-zA-Z0-9._-]/.test(form.emailPrefix)) e.push('Username hanya boleh huruf, angka, titik, _, dan -');
-    if (form.password.length < 6) e.push('Password minimal 6 karakter');
+    if (!form.password || !form.confirmPassword) e.push('Password harus diisi');
+    else {
+      if (form.password.length < 8) e.push('Password minimal 8 karakter');
+      if (zxcvbn(form.password).score < 3) e.push('Kata sandi terlalu umum atau mudah ditebak');
+    }
     if (form.password !== form.confirmPassword) e.push('Konfirmasi tidak cocok');
+
+    const email = `${form.emailPrefix.trim().toLowerCase()}@klinik.com`;
+    const isEmailUsed = users.some(u => u.email?.toLowerCase() === email);
+    const isNameUsed = users.some(u => u.name?.toLowerCase() === form.name.trim().toLowerCase());
+    
+    if (isEmailUsed) e.push('Username email sudah digunakan pengguna lain');
+    if (isNameUsed) e.push('Nama pengguna sudah terdaftar');
+
     return e;
   };
+
+  const valErrs = form.password ? validate().filter(e => e.includes('Password') || e.includes('Kata sandi')) : [];
+  const zxcvbnScore = form.password ? zxcvbn(form.password).score : 0;
+  const strength = zxcvbnScore * 25;
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,15 +56,38 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onU
     const email = `${form.emailPrefix.trim().toLowerCase()}@klinik.com`;
 
     try {
-      const res = await settingService.createUser({ name: form.name, email, password: form.password, role: form.role });
+      const newId = crypto.randomUUID();
+      const payload = { 
+        id: newId,
+        name: form.name, 
+        email, 
+        password: form.password, 
+        role: form.role,
+        isActive: true
+      };
+      const res = await settingService.createUser(payload);
       logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', detail: `Tambah user: ${form.name} (${email}) sbg ${form.role}`, target_name: 'User', target_id: res.user?.id });
       
-      onUserAdded({ id: res.user?.id || `USR-${String(existingUsersCount + 1).padStart(3, '0')}`, name: res.user?.name || form.name, email: res.user?.email || email, role: res.user?.role || form.role, status: 'AKTIF', createdAt: new Date().toISOString().split('T')[0] });
+      onUserAdded({ id: res.user?.id || newId, name: res.user?.name || form.name, email: res.user?.email || email, role: res.user?.role || form.role, status: 'AKTIF', createdAt: new Date().toISOString().split('T')[0] });
       setMsg(res.message || 'User berhasil ditambahkan!'); setStatus('success');
       setForm({ name: '', emailPrefix: '', password: '', confirmPassword: '', role: 'KASIR' });
       setTimeout(() => { onClose(); setStatus('idle'); setMsg(''); }, 1500);
     } catch (err: any) {
-      const m = err.response?.data?.message || err.message || 'Gagal menambahkan user.';
+      console.error("CREATE USER ERROR:", err.response?.data);
+      let m = 'Gagal menambahkan user.';
+      if (err.response?.data?.detail) {
+        if (Array.isArray(err.response.data.detail)) {
+          m = err.response.data.detail.map((d: any) => `${d.loc?.join('.') || 'Field'}: ${d.msg}`).join(', ');
+        } else if (typeof err.response.data.detail === 'string') {
+          m = err.response.data.detail;
+        }
+      } else if (err.response?.data?.message) {
+        m = Array.isArray(err.response.data.message) ? err.response.data.message.join(', ') : err.response.data.message;
+      } else if (err.response?.data) {
+        m = JSON.stringify(err.response.data);
+      } else if (err.message) {
+        m = err.message;
+      }
       setErrs([m]); setStatus('idle');
       logActivity({ action: 'CHANGE_SETTINGS', module: 'SETTINGS', status: 'FAILED', detail: `Gagal tambah user: ${form.name}`, error_message: m, target_name: 'User' });
     }
@@ -95,6 +136,33 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onU
               </div>
             </div>
           </div>
+
+          {form.password && (
+            <Card className="bg-gradient-to-br from-blue-50 to-blue-100/50 border border-blue-200 rounded-xl overflow-hidden mt-2">
+              <CardContent className="p-3 space-y-3">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2"><Zap className="w-3.5 h-3.5 text-blue-600" /><span className="text-[11px] font-bold text-blue-900">Kekuatan Password</span></div>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${!valErrs.length && zxcvbnScore >= 3 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{!valErrs.length && zxcvbnScore >= 3 ? 'Kuat' : 'Lemah'}</span>
+                  </div>
+                  <div className="w-full bg-blue-200 rounded-full h-1.5 overflow-hidden"><div className={`h-full transition-all duration-300 rounded-full ${strength >= 75 ? 'bg-green-500' : strength >= 50 ? 'bg-yellow-500' : 'bg-red-500'}`} style={{ width: `${strength}%` }} /></div>
+                </div>
+                <div className="space-y-1.5">
+                  {[
+                    { text: 'Minimal 8 karakter', check: form.password.length >= 8 },
+                    { text: 'Kekuatan: Menengah ke atas', check: zxcvbnScore >= 2 },
+                    { text: 'Kekuatan: Sangat Kuat', check: zxcvbnScore >= 3 },
+                    { text: 'Bukan password pasaran', check: zxcvbnScore > 1 }
+                  ].map((r, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${r.check ? 'bg-green-500 border-green-500' : 'border-blue-300 bg-transparent'}`}>{r.check && <CheckCircle className="w-2.5 h-2.5 text-white" />}</div>
+                      <span className={`text-[10px] font-medium transition-colors ${r.check ? 'text-green-700' : 'text-blue-700'}`}>{r.text}</span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <div>
             <label className="block text-xs font-bold text-[#13222D] mb-2">Pilih Hak Akses <span className="text-red-500">*</span></label>

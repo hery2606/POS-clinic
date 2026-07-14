@@ -134,6 +134,13 @@ class AuthService {
         });
       }
 
+      // Catat sesi login ke database
+      import('@/features/analitik/services/setting.service').then(m => {
+        m.settingService.recordSession({
+          user_id: response.user.id
+        }).catch(err => console.error("Gagal mencatat sesi:", err));
+      });
+
       return response;
     } catch (error: any) {
       // Log login GAGAL — gunakan email dari input sebagai identifier
@@ -183,20 +190,30 @@ class AuthService {
   }
 
   private static async apiLogin(credentials: LoginCredentials): Promise<AuthResponse> {
-    const response = await fetch(`${this.API_INTERNAL_URL}/api/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: credentials.email,
-        password: credentials.password,
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${this.API_INTERNAL_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: credentials.email,
+          password: credentials.password,
+        }),
+      });
+    } catch (error) {
+      throw new Error('Sistem sedang dalam perbaikan atau tidak dapat dijangkau. Silakan coba beberapa saat lagi.');
+    }
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || 'Login gagal');
+      let errorData;
+      try {
+        errorData = await response.json();
+      } catch (e) {
+        throw new Error('Terjadi kesalahan pada sistem. Silakan coba lagi.');
+      }
+      throw new Error(errorData?.message || 'Login gagal');
     }
 
     const data = await response.json();
@@ -231,6 +248,19 @@ class AuthService {
   static getUser() {
     const user = localStorage.getItem('user') || sessionStorage.getItem('user');
     return user ? JSON.parse(user) : null;
+  }
+
+  static updateUser(updates: Partial<User>): User | null {
+    const currentUser = this.getUser();
+    if (!currentUser) return null;
+    
+    const updatedUser = { ...currentUser, ...updates };
+    if (localStorage.getItem('user')) {
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+    } else if (sessionStorage.getItem('user')) {
+      sessionStorage.setItem('user', JSON.stringify(updatedUser));
+    }
+    return updatedUser;
   }
 
   static isAuthenticated(): boolean {

@@ -1,252 +1,102 @@
-# Lighthouse Audit — Rencana Perbaikan
+Planning Integrasi API Session Management
+Berikut alur yang dirapikan agar mudah diimplementasikan (misalnya oleh AI coding assistant / developer frontend):
+1. Overview Fitur
+Fitur ini menangani manajemen sesi login admin, mencakup 3 kebutuhan utama:
 
-**URL:** `https://pos-clinic-git-main-heryarista535-3622s-projects.vercel.app/admin/Laporan`  
-**Tanggal Audit:** 28 Juni 2026, 12:18 WIB  
-**Tool:** Lighthouse 13.2.0 (Emulated Desktop)
+Menampilkan data sesi (untuk dashboard: Total, Aktif, Tidak Aktif)
+Menjaga status "aktif" sesi tetap update (heartbeat)
+Menghentikan sesi tertentu secara paksa (revoke/force logout)
 
----
 
-## Ringkasan Skor
+2. Daftar Endpoint & Fungsinya
+MethodEndpointFungsiTrigger dari FrontendGET/api/v1/settings/sessionsAmbil semua sesi milik admin tertentuSaat halaman Dashboard/Session Management dibukaPATCH/api/v1/settings/sessions/{session_id}/heartbeatUpdate last_active_atDipanggil berkala (interval) selama admin aktifPOST/api/v1/settings/sessions/{session_id}/revokeSet is_active = false pada sesi tertentuSaat klik tombol "Revoke" atau saat Logout
 
-| Kategori | Skor | Status |
-|---|---|---|
-| Performance | 70 | 🟠 Perlu Perbaikan |
-| Accessibility | 90 | 🟢 Baik |
-| Best Practices | 100 | 🟢 Sempurna |
-| SEO | 45 | 🔴 Kritis |
+3. Alur Integrasi (Step-by-Step)
+A. Saat Admin Login / Membuka Dashboard
 
----
+Setelah login berhasil, ambil user_id admin yang sedang login (dari token/context).
+Panggil GET /api/v1/settings/sessions?user_id={user_id}.
+Gunakan response untuk menghitung dan menampilkan:
 
-## 1. 🔴 SEO — Skor 45 (Kritis)
+Total sesi = jumlah seluruh data
+Aktif = jumlah sesi dengan is_active = true
+Tidak Aktif = jumlah sesi dengan is_active = false
 
-SEO adalah area dengan masalah paling serius. Halaman admin ini kemungkinan terblokir dari indexing secara sengaja, namun beberapa poin tetap perlu dibenahi.
 
-### Masalah yang Ditemukan
+Render list sesi (device, waktu login, last active, dsb — sesuaikan dengan field aktual dari response backend).
 
-#### 1.1 Halaman Diblokir dari Indexing
-```
-Audit: Page is blocked from indexing
-```
-**Penyebab:** Kemungkinan ada tag `<meta name="robots" content="noindex">` atau header HTTP `X-Robots-Tag: noindex`.
 
-**Solusi:**
-- Jika halaman `/admin/*` memang tidak ingin diindex (direkomendasikan untuk halaman admin), ini bisa dibiarkan — tapi pastikan ini **disengaja**.
-- Jika ingin diindex, hapus tag `noindex` tersebut.
+⚠️ Catatan: Schema response GET /sessions di dokumentasi masih "string" (belum detail). Perlu konfirmasi ke backend field apa saja yang dikembalikan per sesi (misal: session_id, device, ip_address, last_active_at, is_active, created_at).
 
-```html
-<!-- Hapus ini jika ingin halaman terindex -->
-<meta name="robots" content="noindex, nofollow" />
-```
 
-#### 1.2 robots.txt Tidak Valid — 18 Error
-```
-Audit: robots.txt is not valid — 18 errors found
-```
-**Solusi:** Perbaiki file `robots.txt` di root domain. Contoh format yang benar:
+B. Selama Admin Aktif di Aplikasi (Heartbeat)
 
-```
-User-agent: *
-Disallow: /admin/
-Allow: /
+Simpan session_id milik sesi yang sedang berjalan (biasanya didapat saat login, atau dari response session list yang match dengan sesi saat ini).
+Buat interval timer di frontend (contoh: setiap 2–5 menit).
+Panggil PATCH /api/v1/settings/sessions/{session_id}/heartbeat setiap interval tersebut, selama:
 
-Sitemap: https://your-domain.com/sitemap.xml
-```
+Tab/aplikasi masih terbuka, dan
+User dianggap aktif (opsional: bisa ditambah deteksi idle/inactivity).
 
-> Setiap baris harus mengikuti format `Direktif: nilai` yang valid. Periksa apakah ada karakter tersembunyi, spasi ekstra, atau direktif yang salah.
 
-#### 1.3 Tidak Ada Meta Description
-```
-Audit: Document does not have a meta description
-```
-**Solusi:** Tambahkan meta description di setiap halaman, termasuk halaman admin:
+Hentikan interval saat:
 
-```html
-<head>
-  <meta name="description" content="Laporan Keuangan Smart Clinic — Pantau pendapatan dan pengeluaran klinik." />
-</head>
-```
+User logout
+Tab ditutup (opsional: gunakan beforeunload atau visibilitychange)
 
-Untuk Next.js / React, gunakan:
-```jsx
-// Menggunakan Next.js Metadata API
-export const metadata = {
-  description: 'Laporan Keuangan Smart Clinic',
-};
-```
 
----
 
-## 2. 🟠 Performance — Skor 70
 
-### Metrik Saat Ini
+C. Saat Revoke Sesi Lain / Logout
 
-| Metrik | Nilai | Target Ideal |
-|---|---|---|
-| First Contentful Paint (FCP) | 1.5 s | < 1.8 s ✅ |
-| Largest Contentful Paint (LCP) | 2.2 s | < 2.5 s ✅ |
-| Total Blocking Time (TBT) | 200 ms | < 200 ms ⚠️ |
-| Cumulative Layout Shift (CLS) | 0.121 | < 0.1 ❌ |
-| Speed Index | 2.3 s | < 3.4 s ✅ |
+Revoke sesi lain (dari list dashboard):
 
-### Masalah yang Ditemukan
+User klik tombol "Revoke" pada salah satu sesi di list.
+Panggil POST /api/v1/settings/sessions/{session_id}/revoke dengan session_id sesi yang dipilih.
+Setelah sukses, refresh list (panggil ulang GET /sessions) atau update state lokal (ubah is_active jadi false untuk sesi tsb).
 
-#### 2.1 JavaScript Tidak Digunakan — Potensi Hemat 662 KiB
-```
-Audit: Reduce unused JavaScript — Est savings of 662 KiB
-```
-Ini adalah masalah terbesar. Banyak kode JS yang di-load tapi tidak digunakan di halaman ini.
 
-**Solusi:**
-- Aktifkan **code splitting** dan **lazy loading** untuk komponen yang tidak langsung dibutuhkan.
-- Gunakan dynamic import di React/Next.js:
+Logout (sesi sendiri):
 
-```jsx
-// Sebelum
-import HeavyComponent from './HeavyComponent';
+User klik tombol "Logout".
+Panggil POST /api/v1/settings/sessions/{session_id}/revoke dengan session_id = sesi milik user sendiri saat ini.
+Hentikan interval heartbeat (poin B).
+Hapus token/local storage, redirect ke halaman login.
 
-// Sesudah
-const HeavyComponent = dynamic(() => import('./HeavyComponent'), { ssr: false });
-```
 
-- Audit dependencies dengan `npx webpack-bundle-analyzer` atau `next-bundle-analyzer`.
-- Pertimbangkan mengganti library besar dengan alternatif yang lebih ringan (contoh: ganti `moment.js` dengan `date-fns`).
 
-#### 2.2 Main Thread Terlalu Sibuk — 3.3 Detik
-```
-Audit: Minimize main-thread work — 3.3 s
-Audit: Avoid long main-thread tasks — 10 long tasks found
-```
-Ada 10 task panjang yang memblokir browser dari merespons input pengguna.
 
-**Solusi:**
-- Pecah task besar menjadi bagian kecil menggunakan `setTimeout` atau `scheduler.yield()`.
-- Hindari komputasi berat di komponen React saat render awal — pindahkan ke `useEffect`.
-- Gunakan `React.memo` dan `useMemo` untuk mencegah re-render yang tidak perlu.
-
-```jsx
-// Gunakan useMemo untuk komputasi berat
-const processedData = useMemo(() => {
-  return expensiveDataProcessing(rawData);
-}, [rawData]);
-```
-
-#### 2.3 Render-Blocking Requests — Hemat 300 ms
-```
-Insight: Render-blocking requests — Est savings of 300 ms
-```
-Ada resource (CSS/JS) yang memblokir browser merender halaman.
-
-**Solusi:**
-- Tambahkan atribut `defer` atau `async` pada script tag:
-```html
-<script src="script.js" defer></script>
-```
-- Untuk CSS yang tidak kritis, gunakan `preload` dengan `media` trick:
-```html
-<link rel="preload" href="non-critical.css" as="style" onload="this.rel='stylesheet'">
-```
-
-#### 2.4 Cumulative Layout Shift (CLS) — 0.121 (Target < 0.1)
-```
-Insight: Layout shift culprits
-```
-Elemen di halaman bergeser posisinya saat loading, mengganggu pengalaman pengguna.
-
-**Solusi:**
-- Selalu tentukan ukuran (`width` dan `height`) pada elemen gambar:
-```html
-<img src="logo.png" width="200" height="50" alt="Logo" />
-```
-- Reservasi ruang untuk konten yang di-load secara async (tabel, grafik) dengan skeleton loader atau CSS `min-height`.
-- Hindari menyisipkan konten di atas konten yang sudah ada.
-
-#### 2.5 JavaScript Belum Diminifikasi — Hemat 36 KiB
-```
-Audit: Minify JavaScript — Est savings of 36 KiB
-```
-**Solusi:** Pastikan build production mengaktifkan minifikasi. Untuk Next.js, ini otomatis aktif saat `next build`. Periksa apakah ada file JS yang di-serve tanpa minifikasi.
-
-#### 2.6 IndexedDB Memengaruhi Skor
-```
-Warning: There may be stored data affecting loading performance (IndexedDB)
-```
-**Catatan:** Jalankan audit ulang di **jendela incognito** untuk mendapatkan skor yang lebih akurat dan tidak terpengaruh data tersimpan.
-
----
-
-## 3. 🟡 Accessibility — Skor 90
-
-### Masalah yang Ditemukan
-
-#### 3.1 Tombol Tanpa Nama Aksesibel
-```
-Audit: Buttons do not have an accessible name
-```
-Tombol (misalnya tombol ikon) tidak memiliki label yang dapat dibaca screen reader.
-
-**Solusi:** Tambahkan `aria-label` pada tombol yang hanya menggunakan ikon:
-
-```jsx
-// Sebelum
-<button onClick={handleExport}>
-  <DownloadIcon />
-</button>
-
-// Sesudah
-<button onClick={handleExport} aria-label="Export laporan ke Excel">
-  <DownloadIcon />
-</button>
-```
-
-#### 3.2 Kontras Warna Tidak Cukup
-```
-Audit: Background and foreground colors do not have a sufficient contrast ratio
-```
-Beberapa teks tidak memiliki kontras yang cukup dengan background-nya (rasio minimum WCAG AA: 4.5:1 untuk teks normal).
-
-**Solusi:**
-- Gunakan tool seperti [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/) untuk mengecek pasangan warna.
-- Pada dark theme (seperti yang terlihat di screenshot), perhatikan teks abu-abu muda di atas background gelap.
-
-```css
-/* Contoh: Tingkatkan kontras teks muted */
-.text-muted {
-  color: #9ca3af; /* Ganti dengan */
-  color: #d1d5db; /* Lebih terang untuk dark background */
+4. Error Handling
+Semua endpoint punya response 422 Validation Error dengan struktur:
+json{
+  "detail": [
+    { "loc": ["string", 0], "msg": "string", "type": "string" }
+  ]
 }
-```
+Frontend perlu:
 
----
+Cek jika response status 422 → tampilkan pesan error dari detail[].msg.
+Tangani juga kemungkinan 401/403 (token expired/invalid) meski belum tercantum di dokumentasi — sebaiknya dikonfirmasi ke backend.
 
-## 4. ✅ Best Practices — Skor 100
 
-Selamat! Semua audit Best Practices telah lulus. Namun ada beberapa item informatif:
+5. Hal yang Perlu Dikonfirmasi ke Backend (Gap di Dokumentasi)
+Agar AI/developer tidak salah asumsi saat integrasi, sebaiknya klarifikasi dulu:
 
-- **CSP, COOP, XFO, Trusted Types** — Ini tidak mempengaruhi skor, namun bisa diimplementasikan untuk keamanan yang lebih baik di masa depan.
-- **Missing source maps** — Tambahkan source maps untuk memudahkan debugging di production (pastikan tidak terekspos secara publik).
+Struktur detail response GET /sessions — field apa saja per item sesi (schema masih generic "string").
+Bagaimana frontend tahu session_id milik sesi yang sedang aktif (apakah dikirim balik saat login, disimpan di token, atau harus dicocokkan manual dari list).
+Interval heartbeat yang direkomendasikan — apakah ada batas waktu tertentu sebelum sesi dianggap "tidak aktif" otomatis di backend (auto-expire)?
+Autentikasi endpoint — apakah user_id di query param GET /sessions cukup, atau perlu header Authorization juga (mengingat ini data sensitif per-admin)?
 
----
 
-## Prioritas Perbaikan & Status Implementasi
-
-| Prioritas | Item | Dampak | Usaha | Status | Keterangan |
-|---|---|---|---|---|---|
-| 🔴 1 | Perbaiki `robots.txt` | SEO +20 | Rendah | 🟢 **Selesai** | Membuat file `public/robots.txt` yang valid. |
-| 🔴 2 | Tambah meta description | SEO +15 | Rendah | 🟢 **Selesai** | Menambahkan meta description tag di `index.html`. |
-| 🟠 3 | Kurangi unused JavaScript | Performance +10 | Tinggi | 🟡 **Dalam Proses** | Memulai optimasi bundle size & lazy loading. |
-| 🟠 4 | Perbaiki CLS (layout shift) | Performance +5 | Sedang | 🟡 **Dalam Proses** | Penataan kerangka layout statis. |
-| 🟡 5 | Tambahkan aria-label pada tombol | Accessibility +5 | Rendah | 🟢 **Selesai** | Menambahkan `aria-label` di SidebarTrigger, Dark Mode Toggle, dan Tombol Download. |
-| 🟡 6 | Perbaiki kontras warna | Accessibility +3 | Sedang | 🟢 **Selesai** | Ditambahkan CSS global dark-mode override di `App.css` untuk kontras warna optimal. |
-| 🟢 7 | Minimasi main-thread work | Performance +5 | Tinggi | 🟡 **Dalam Proses** | Optimalisasi re-render dan caching data API. |
-
----
-
-## Catatan Tambahan
-
-- **Halaman `/admin`** wajar untuk di-noindex karena bukan halaman publik. Fokus SEO sebaiknya di halaman-halaman publik.
-- **Audit ulang di Incognito** setelah setiap perbaikan untuk hasil yang akurat.
-- Gunakan **Lighthouse CI** di pipeline GitHub Actions agar skor tidak turun setelah setiap deploy.
-
----
-
-*Dibuat berdasarkan Lighthouse 13.2.0 — 28 Juni 2026*
+6. Ringkasan Alur (Diagram Teks)
+[Login Sukses]
+      │
+      ▼
+[GET /sessions?user_id=xxx] → tampilkan Total/Aktif/Tidak Aktif + list
+      │
+      ▼
+[Mulai interval heartbeat] → PATCH /sessions/{id}/heartbeat (tiap X menit)
+      │
+      ├──► [User klik Revoke sesi lain] → POST /sessions/{id}/revoke → refresh list
+      │
+      └──► [User Logout] → POST /sessions/{id}/revoke (sesi sendiri) → stop heartbeat → clear token → redirect login

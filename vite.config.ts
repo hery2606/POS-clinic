@@ -67,8 +67,8 @@ export default defineConfig(({ mode }) => {
           target: 'https://dashboard-ai-9k65.onrender.com',
           changeOrigin: true,
           secure: false,
-          proxyTimeout: 10000,
-          timeout: 10000,
+          proxyTimeout: 60000,
+          timeout: 60000,
           rewrite: (path) => path.replace(/^\/proxy\/ai/, ''),
         },
         '/proxy/internal': {

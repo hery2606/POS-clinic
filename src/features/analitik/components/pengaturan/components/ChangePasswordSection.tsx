@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { settingService } from '@/features/analitik/services/setting.service';
-// ponytail: reverted client bcrypt; backend now handles it natively.
+
+import zxcvbn from 'zxcvbn';
 
 export const ChangePasswordSection = () => {
   const { user: currentUser } = useAuth();
@@ -17,15 +18,18 @@ export const ChangePasswordSection = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle');
 
-  const getErrors = (pwd: string) => [
-    pwd.length < 8 && 'Minimal 8 karakter',
-    !/[A-Z]/.test(pwd) && 'Minimal 1 huruf besar (A-Z)',
-    !/[0-9]/.test(pwd) && 'Minimal 1 angka (0-9)',
-    !/[!@#$%^&*]/.test(pwd) && 'Minimal 1 karakter spesial (!@#$%^&*)'
-  ].filter(Boolean) as string[];
+  const getErrors = (pwd: string) => {
+    if (!pwd) return [];
+    const score = zxcvbn(pwd).score;
+    const errs = [];
+    if (pwd.length < 8) errs.push('Minimal 8 karakter');
+    if (score < 3) errs.push('Kata sandi terlalu umum atau mudah ditebak');
+    return errs;
+  };
 
-  const valErrs = form.newPassword ? getErrors(form.newPassword) : [];
-  const strength = form.newPassword ? (4 - valErrs.length) * 25 : 0;
+  const valErrs = getErrors(form.newPassword);
+  const zxcvbnScore = form.newPassword ? zxcvbn(form.newPassword).score : 0;
+  const strength = zxcvbnScore * 25;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,9 +93,9 @@ export const ChangePasswordSection = () => {
               <div className="space-y-2">
                 {[
                   { text: 'Minimal 8 karakter', check: form.newPassword.length >= 8 },
-                  { text: 'Minimal 1 huruf besar (A-Z)', check: /[A-Z]/.test(form.newPassword) },
-                  { text: 'Minimal 1 angka (0-9)', check: /[0-9]/.test(form.newPassword) },
-                  { text: 'Minimal 1 karakter spesial (!@#$%^&*)', check: /[!@#$%^&*]/.test(form.newPassword) }
+                  { text: 'Kekuatan: Menengah ke atas', check: zxcvbnScore >= 2 },
+                  { text: 'Kekuatan: Sangat Kuat', check: zxcvbnScore >= 3 },
+                  { text: 'Bukan password pasaran', check: zxcvbnScore > 1 }
                 ].map((r, i) => (
                   <div key={i} className="flex items-center gap-2.5">
                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${r.check ? 'bg-green-500 border-green-500' : 'border-blue-300 bg-transparent'}`}>{r.check && <CheckCircle className="w-3 h-3 text-white" />}</div>

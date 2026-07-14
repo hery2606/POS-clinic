@@ -5,19 +5,22 @@ import { LogOut, Shield, Smartphone, Monitor, AlertCircle, CheckCircle, Clock } 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { settingService } from '@/features/analitik/services/setting.service';
 
 const mapSession = (item: any, isCurrent: boolean) => {
-  const ua = (item.browser_os || '').toLowerCase();
+  const ua = (item.user_agent || '').toLowerCase();
   return {
-    id: isCurrent ? 'current' : item.id_sesi,
-    device: ua.includes('iphone') || ua.includes('android') || ua.includes('mobile') ? 'Mobile Device' : ua.includes('mac') ? 'Mac' : 'PC',
-    browser: ua.includes('chrome') ? 'Chrome' : ua.includes('safari') ? 'Safari' : ua.includes('firefox') ? 'Firefox' : 'Web Browser',
-    ipAddress: item.ip_address, location: 'Unknown',
-    lastActive: isCurrent ? 'Baru saja' : item.login_terakhir,
-    loginTime: isCurrent ? 'Sedang Aktif' : item.login_terakhir,
-    status: isCurrent || item.status?.toLowerCase() === 'aktif' ? 'active' : 'inactive',
-    isCurrent
+    id: item.id, // Ambil id asli dari backend, jangan diubah jadi 'current'
+    device: item.device_type || (ua.includes('iphone') || ua.includes('android') || ua.includes('mobile') ? 'Mobile Device' : ua.includes('mac') ? 'Mac' : 'PC'),
+    browser: item.browser_name || (ua.includes('chrome') ? 'Chrome' : ua.includes('safari') ? 'Safari' : ua.includes('firefox') ? 'Firefox' : 'Web Browser'),
+    ipAddress: item.ip_address || 'Unknown',
+    location: 'Unknown',
+    lastActive: item.last_active_at ? new Date(item.last_active_at).toLocaleString() : 'Baru saja',
+    loginTime: item.created_at ? new Date(item.created_at).toLocaleString() : 'Sedang Aktif',
+    status: isCurrent || item.is_active ? 'active' : 'inactive',
+    isCurrent,
+    rawId: item.id
   };
 };
 
@@ -25,36 +28,97 @@ export const SessionManagementSection = () => {
   const [sessions, setSessions] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
+  const [logoutDialog, setLogoutDialog] = useState<{isOpen: boolean; type: 'single' | 'current' | 'all'; id?: string}>({ isOpen: false, type: 'single' });
 
   const fetchSessions = async () => {
     try {
       setIsLoading(true); setIsError(false);
       const res = await settingService.getSessions();
+      
+      // Backend mengembalikan struktur: { summary: {...}, list_perangkat: [...] }
       if (res.status === 'success' && res.data) {
-        setSessions([
-          ...(res.data.sesi_saat_ini ? [mapSession(res.data.sesi_saat_ini, true)] : []),
-          ...(res.data.sesi_aktif_lainnya || []).map((s: any) => mapSession(s, false))
-        ]);
+        const perangkatList = res.data.list_perangkat || [];
+        
+        setSessions(
+          perangkatList.map((s: any) => mapSession(s, false)) // Saat ini kita asumsikan tidak ada flag isCurrent spesifik dari backend
+        );
+        
+        // Return id sesi yang paling terakhir (jika ada) untuk heartbeat sementara waktu
+        // Idealnya backend mengembalikan flag 'is_current_session' di list_perangkat
+        if (perangkatList.length > 0) {
+           // Asumsi item pertama adalah sesi saat ini jika tidak ada indikator lain
+           const currentSession = perangkatList[0];
+           setSessions(p => {
+             const newSessions = [...p];
+             if(newSessions.length > 0) newSessions[0].isCurrent = true;
+             return newSessions;
+           });
+           return currentSession.id;
+        }
       }
     } catch { setIsError(true); } finally { setIsLoading(false); }
+    return null;
   };
 
-  useEffect(() => { fetchSessions(); }, []);
+  useEffect(() => { 
+    let interval: any;
+    
+    const init = async () => {
+      const currentId = await fetchSessions();
+      if (currentId) {
+        // Heartbeat tiap 3 menit (180000ms)
+        interval = setInterval(() => {
+          settingService.heartbeatSession(currentId).catch(() => console.error("Heartbeat failed"));
+        }, 180000);
+      }
+    };
+    
+    init();
 
-  const handleLogout = async (id: string) => {
-    if (id === 'current' || !confirm('Yakin hentikan sesi ini?')) return;
-    try {
-      await settingService.revokeSession(id);
-      setSessions(p => p.filter(s => s.id !== id));
-    } catch { alert("Gagal menghentikan sesi."); }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, []);
+
+  const handleLogoutClick = (id: string, isCurrent: boolean) => {
+    setLogoutDialog({ isOpen: true, type: isCurrent ? 'current' : 'single', id });
   };
 
-  const handleLogoutOther = async () => {
-    if (!confirm('Logout semua sesi lain?')) return;
+  const handleLogoutOtherClick = () => {
+    setLogoutDialog({ isOpen: true, type: 'all' });
+  };
+
+  const executeLogout = async () => {
+    setLogoutDialog(p => ({ ...p, isOpen: false }));
+    const { type, id } = logoutDialog;
+
     try {
-      await Promise.all(sessions.filter(s => !s.isCurrent).map(s => settingService.revokeSession(s.id)));
-      setSessions(p => p.filter(s => s.isCurrent));
-    } catch { alert("Gagal logout beberapa sesi."); fetchSessions(); }
+      if (type === 'all') {
+        const otherSessions = sessions.filter(s => !s.isCurrent);
+        await Promise.all(otherSessions.map(s => settingService.revokeSession(s.id)));
+        setSessions(p => p.filter(s => s.isCurrent));
+        return;
+      }
+
+      if (!id) return;
+
+      const actualId = id === 'current' ? (sessions.find(s => s.isCurrent)?.rawId || id) : id;
+      if (actualId === 'current') {
+        alert("ID Sesi tidak ditemukan. Silakan refresh halaman.");
+        return;
+      }
+
+      await settingService.revokeSession(actualId);
+      
+      if (type === 'current') {
+        window.location.href = '/login';
+      } else {
+        setSessions(p => p.filter(s => s.id !== id));
+      }
+    } catch { 
+      alert("Gagal menghentikan sesi."); 
+      if (type === 'all') fetchSessions(); 
+    }
   };
 
   return (
@@ -78,7 +142,7 @@ export const SessionManagementSection = () => {
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-[#13222D] text-sm">Perangkat & Sesi</h3>
           {!isLoading && sessions.length > 1 && (
-            <Button onClick={handleLogoutOther} variant="outline" size="sm" className="text-orange-600 hover:bg-orange-50"><LogOut className="w-3 h-3 mr-1" />Logout Sesi Lain</Button>
+            <Button onClick={handleLogoutOtherClick} variant="outline" size="sm" className="text-orange-600 hover:bg-orange-50"><LogOut className="w-3 h-3 mr-1" />Logout Sesi Lain</Button>
           )}
         </div>
 
@@ -102,11 +166,35 @@ export const SessionManagementSection = () => {
                   <div><span className="text-slate-500">Aktivitas</span><p className="font-semibold">{s.lastActive}</p></div>
                 </div>
               </div>
-              {!s.isCurrent && <Button onClick={() => handleLogout(s.id)} variant="ghost" size="sm" className="text-red-600"><LogOut className="w-4 h-4" /></Button>}
+              {!s.isCurrent && <Button onClick={() => handleLogoutClick(s.id, s.isCurrent)} variant="ghost" size="sm" className="text-red-600"><LogOut className="w-4 h-4" /></Button>}
+              {s.isCurrent && <Button onClick={() => handleLogoutClick(s.id, s.isCurrent)} variant="ghost" size="sm" className="text-red-600" title="Logout Sesi Ini"><LogOut className="w-4 h-4" /></Button>}
             </div>
           )) : <div className="text-center py-8 text-slate-500"><Clock className="w-8 h-8 mx-auto opacity-50 mb-2"/>Tidak ada sesi</div>}
         </div>
       </div>
+
+      <Dialog open={logoutDialog.isOpen} onOpenChange={(open) => setLogoutDialog(p => ({ ...p, isOpen: open }))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {logoutDialog.type === 'all' ? "Logout Semua Sesi Lain?" : logoutDialog.type === 'current' ? "Akhiri Sesi Ini?" : "Hentikan Sesi Perangkat?"}
+            </DialogTitle>
+            <DialogDescription>
+              {logoutDialog.type === 'all' 
+                ? "Apakah Anda yakin ingin menghentikan seluruh sesi aktif di perangkat lain? Pengguna di perangkat tersebut akan langsung ter-logout." 
+                : logoutDialog.type === 'current'
+                  ? "Ini adalah sesi Anda saat ini. Jika Anda melanjutkannya, Anda akan langsung ter-logout dari sistem dan harus masuk kembali."
+                  : "Apakah Anda yakin ingin menghentikan sesi pada perangkat ini? Akses dari perangkat tersebut akan diputus."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => setLogoutDialog(p => ({ ...p, isOpen: false }))}>Batal</Button>
+            <Button variant="destructive" onClick={executeLogout}>
+              Ya, {logoutDialog.type === 'current' ? 'Logout Saya' : 'Hentikan Sesi'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

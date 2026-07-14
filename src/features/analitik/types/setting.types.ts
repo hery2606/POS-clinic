@@ -34,22 +34,33 @@ export interface ActivityLogResponse {
 }
 
 export interface SessionItem {
-  id_sesi: string;
+  id: string;
+  user_id: string;
   ip_address: string;
-  browser_os: string;
-  login_terakhir: string;
-  status: string;
+  user_agent: string;
+  device_type: string;
+  browser_name: string;
+  is_active: boolean;
+  created_at: string;
+  last_active_at: string;
 }
 
 export interface CurrentSession {
+  id_sesi?: string;
   ip_address: string;
   browser_os: string;
   status: string;
 }
 
+export interface SessionSummary {
+  total: number;
+  aktif: number;
+  tidak_aktif: number;
+}
+
 export interface SessionData {
-  sesi_saat_ini: CurrentSession;
-  sesi_aktif_lainnya: SessionItem[];
+  summary: SessionSummary;
+  list_perangkat: SessionItem[];
 }
 
 export interface SessionResponse {
@@ -63,10 +74,12 @@ export interface RevokeSessionResponse {
 }
 
 export interface CreateUserRequest {
+  id?: string;
   name: string;
   email: string;
   password?: string;
   role: string;
+  isActive?: boolean;
 }
 
 export interface UserDetail {
