@@ -34,11 +34,15 @@ export interface ActivityLogResponse {
 }
 
 export interface SessionItem {
-  id_sesi: string;
+  id: string;
+  user_id: string;
   ip_address: string;
-  browser_os: string;
-  login_terakhir: string;
-  status: string;
+  user_agent: string;
+  device_type: string;
+  browser_name: string;
+  is_active: boolean;
+  created_at: string;
+  last_active_at: string;
 }
 
 export interface CurrentSession {

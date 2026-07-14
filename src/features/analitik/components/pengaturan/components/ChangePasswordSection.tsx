@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { settingService } from '@/features/analitik/services/setting.service';
-import bcrypt from 'bcryptjs';
+
 import zxcvbn from 'zxcvbn';
 
 export const ChangePasswordSection = () => {
@@ -45,8 +45,7 @@ export const ChangePasswordSection = () => {
     setErrors([]); setStatus('loading');
     
     try {
-      const hashedNewPassword = await bcrypt.hash(form.newPassword, 12);
-      await settingService.updateUser(currentUser.id, { password: hashedNewPassword });
+      await settingService.updateUser(currentUser.id, { password: form.newPassword });
       setStatus('success');
       setForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setTimeout(() => setStatus('idle'), 3000);

@@ -1,11 +1,11 @@
-import React from 'react';
-import { Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Trash2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface DeleteUserModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => Promise<void>;
   userName: string;
 }
 
@@ -15,7 +15,27 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
   onConfirm,
   userName
 }) => {
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState('');
+
   if (!isOpen) return null;
+
+  const handleConfirm = async () => {
+    setIsDeleting(true);
+    setError('');
+    try {
+      await onConfirm();
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message || 
+        (typeof err.response?.data?.detail === 'string' ? err.response.data.detail : null) || 
+        err.message || 
+        'Terjadi kesalahan saat menghapus pengguna.'
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -32,13 +52,21 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
           <p className="text-xs text-[#67737C] leading-relaxed mb-6">
             Apakah Anda yakin ingin menghapus akun pengguna <span className="font-bold text-[#13222D]">{userName}</span>? Tindakan ini tidak dapat dibatalkan.
           </p>
+
+          {error && (
+            <div className="w-full mb-4 text-xs font-semibold text-red-600 bg-red-50 p-2.5 rounded-xl flex items-start gap-2 border border-red-100 text-left">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              {error}
+            </div>
+          )}
           
           <div className="flex gap-2 w-full">
             <Button
-              onClick={onConfirm}
+              onClick={handleConfirm}
+              disabled={isDeleting}
               className="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold h-10 text-xs rounded-xl"
             >
-              Hapus
+              {isDeleting ? 'Menghapus...' : 'Hapus'}
             </Button>
             <Button
               onClick={onClose}

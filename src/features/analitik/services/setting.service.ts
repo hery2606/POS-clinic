@@ -31,6 +31,14 @@ export const settingService = {
   },
 
   /**
+   * Mencatat sesi login baru ke database
+   */
+  recordSession: async (payload: { user_id: string }): Promise<any> => {
+    const response = await aiClient.post(`/api/v1/settings/sessions`, payload);
+    return response.data;
+  },
+
+  /**
    * Menghentikan paksa sesi login tertentu (force logout)
    */
   revokeSession: async (idSesi: string): Promise<RevokeSessionResponse> => {
@@ -58,7 +66,7 @@ export const settingService = {
   // ==========================================
 
   getUsers: async () => {
-    const response = await chatbotClient.get("/api/v1/users/");
+    const response = await posClient.get("/api/settings/users");
     return response.data;
   },
 
@@ -66,17 +74,17 @@ export const settingService = {
    * Menambahkan user baru dengan role tertentu
    */
   createUser: async (payload: CreateUserRequest): Promise<CreateUserResponse> => {
-    const response = await chatbotClient.post<CreateUserResponse>("/api/v1/users/", payload);
+    const response = await posClient.post<CreateUserResponse>("/api/settings/users", payload);
     return response.data;
   },
 
   updateUser: async (userId: string, payload: any) => {
-    const response = await chatbotClient.put(`/api/v1/users/${userId}`, payload);
+    const response = await posClient.put(`/api/settings/users/${userId}`, payload);
     return response.data;
   },
 
   deleteUser: async (userId: string) => {
-    const response = await chatbotClient.delete(`/api/v1/users/${userId}`);
+    const response = await posClient.delete(`/api/settings/users/${userId}`);
     return response.data;
   },
 

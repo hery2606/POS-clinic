@@ -12,6 +12,7 @@ import {
   AlertCircle,
   Edit3,
 } from "lucide-react";
+import { toast } from "sonner";
 import { logActivity } from "@/features/analitik/utils/activityLogger";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -102,21 +103,22 @@ export const UserManagementSection = () => {
 
   const handleDeleteUser = async () => {
     const user = users.find((u) => u.id === deleteId);
-    if (user) {
-      try {
-        await settingService.deleteUser(user.id);
-        deleteUser(user.id);
-        logActivity({
-          action: "CHANGE_SETTINGS",
-          module: "SETTINGS",
-          detail: `Hapus pengguna ${user.name}`,
-          target_name: "User",
-        });
-      } catch (error) {
-        console.error("Gagal menghapus user:", error);
-      }
+    if (!user) return;
+    try {
+      await settingService.deleteUser(user.id);
+      deleteUser(user.id);
+      logActivity({
+        action: "CHANGE_SETTINGS",
+        module: "SETTINGS",
+        detail: `Hapus pengguna ${user.name}`,
+        target_name: "User",
+      });
+      toast.success(`Pengguna ${user.name} berhasil dihapus.`);
+      setDeleteId(null);
+    } catch (error) {
+      console.error("Gagal menghapus user:", error);
+      throw error;
     }
-    setDeleteId(null);
   };
 
   return (

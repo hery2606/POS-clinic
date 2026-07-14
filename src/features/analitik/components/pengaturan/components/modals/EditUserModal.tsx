@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuthContext } from "@/features/auth/context/auth-context";
 import { settingService } from "@/features/analitik/services/setting.service";
-import bcrypt from "bcryptjs";
+
 import zxcvbn from "zxcvbn";
 
 type EditUserModalProps = {
@@ -71,7 +71,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
       isActive: user.status === 'AKTIF',
     };
     if (form.password) {
-      payload.password = await bcrypt.hash(form.password, 12);
+      payload.password = form.password;
     }
 
     try {

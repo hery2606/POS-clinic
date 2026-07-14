@@ -31,7 +31,7 @@ export const AiInsightDetailModal = ({
 }: AiInsightDetailModalProps) => {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-3xl p-6 rounded-[28px] max-h-[85vh] overflow-y-auto bg-white border-none shadow-2xl animate-in fade-in-50 duration-200">
+      <DialogContent className="sm:max-w-3xl p-6 rounded-[28px] max-h-[85vh] overflow-y-auto bg-white border-none shadow-2xl animate-in fade-in-50 duration-200 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]  ">
         <DialogHeader className="flex flex-row gap-4 items-start pb-4 border-b border-slate-100">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#1B9C90] to-[#2cd5c4] text-white flex items-center justify-center shrink-0 shadow-md shadow-[#1B9C90]/10">
             <Bot className="w-6 h-6" />

@@ -134,6 +134,13 @@ class AuthService {
         });
       }
 
+      // Catat sesi login ke database
+      import('@/features/analitik/services/setting.service').then(m => {
+        m.settingService.recordSession({
+          user_id: response.user.id
+        }).catch(err => console.error("Gagal mencatat sesi:", err));
+      });
+
       return response;
     } catch (error: any) {
       // Log login GAGAL — gunakan email dari input sebagai identifier

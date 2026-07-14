@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { User, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle, X, UserPlus, Zap } from 'lucide-react';
-import bcrypt from 'bcryptjs';
+
 import zxcvbn from 'zxcvbn';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,13 +56,12 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onU
     const email = `${form.emailPrefix.trim().toLowerCase()}@klinik.com`;
 
     try {
-      const hashedPassword = await bcrypt.hash(form.password, 12);
       const newId = crypto.randomUUID();
       const payload = { 
         id: newId,
         name: form.name, 
         email, 
-        password: hashedPassword, 
+        password: form.password, 
         role: form.role,
         isActive: true
       };
